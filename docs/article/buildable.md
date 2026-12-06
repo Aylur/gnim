@@ -88,11 +88,24 @@ class MyWidget extends Gtk.Widget {
 
 ### Grid Layout
 
-The `Gtk.Buildable` interface uses custom tags in its UI definitions to define
-the layout of `Gtk.Grid`. These tags don't exist at runtime and so cannot be
-used within JSX. To fix this, it's possible to implement a replacement auxiliary
-object (similar to `Gtk.StackChild`). You can implement `Gtk.Buildable` or
-Gnim's `Buildable` interface which requires less noise.
+The `Gtk.Buildable` interface uses custom `<layout/>` tags in its UI definitions
+to define the layout of `Gtk.Grid`. These tags don't exist at runtime and so
+cannot be used within JSX. To fix this, it's possible to implement a replacement
+auxiliary object (similar to `Gtk.StackChild`). You can implement
+`Gtk.Buildable` or Gnim's `Buildable` interface which requires less noise.
+
+> [!TIP]
+>
+> `@gnim-js/gtk4` supports `Gtk.LayoutChild` which works as a proxy that
+> forwards properties to the real layout child of its parent.
+>
+> ```tsx
+> <Gtk.Grid>
+>   <Gtk.GridLayoutChild column={0} row={0} columnSpan={2}>
+>     <Gtk.Button />
+>   </Gtk.GridLayoutChild>
+> </Gtk.Grid>
+> ```
 
 ```ts
 import GObject from "gi://GObject?version=2.0"

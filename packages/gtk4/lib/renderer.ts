@@ -27,6 +27,8 @@ const noop = () => {}
 const dummyBuilder = new Gtk.Builder()
 const cssProviders = new WeakMap<Gtk.Widget, Gtk.CssProvider>()
 const cssClasses = new WeakMap<Gtk.Widget, string[]>()
+const placeholderLayout = new Gtk.CustomLayout()
+const layoutChildHandlers = new WeakMap<Gtk.LayoutChild, number>()
 
 /**
  * @returns The `slot` that was set in JSX on `object`.
@@ -120,6 +122,46 @@ function tabPageOf(pages: Gio.ListModel, child: Gtk.Widget) {
         if (page?.child === child) return page
     }
     return null
+}
+
+function attachLayoutChild(parent: Gtk.Widget, layoutChild: Gtk.LayoutChild) {
+    const widget = layoutChild.childWidget
+    const manager = parent.get_layout_manager()
+    if (!manager) return false
+
+    widget.set_parent(parent)
+
+    const names = GObject.Object.list_properties
+        .call(layoutChild.constructor as typeof GObject.Object)
+        .filter(
+            (spec) =>
+                spec.owner_type !== Gtk.LayoutChild.$gtype &&
+                spec.flags & GObject.ParamFlags.WRITABLE &&
+                !(spec.flags & GObject.ParamFlags.CONSTRUCT_ONLY),
+        )
+        .map((spec) => spec.name)
+
+    const sync = (name: string) => {
+        const target = manager.get_layout_child(widget) as unknown as Record<string, unknown>
+        target[name] = (layoutChild as unknown as Record<string, unknown>)[name]
+    }
+
+    for (const name of names) sync(name)
+
+    layoutChildHandlers.set(
+        layoutChild,
+        layoutChild.connect("notify", (_, spec: GObject.ParamSpec) => {
+            if (widget.get_parent() === parent && names.includes(spec.name)) sync(spec.name)
+        }),
+    )
+}
+
+function detachLayoutChild(parent: Gtk.Widget, child: Gtk.LayoutChild) {
+    const id = layoutChildHandlers.get(child)
+    if (id) child.disconnect(id)
+    layoutChildHandlers.delete(child)
+
+    if (child.childWidget.get_parent() === parent) child.childWidget.unparent()
 }
 
 function emptyWidget() {
@@ -292,6 +334,10 @@ export class GtkRenderer extends BaseRenderer {
         }),
         rule(Gtk.Widget, Gtk.EventController, {
             remove: (p, c) => p.remove_controller(c),
+        }),
+        rule(Gtk.Widget, Gtk.LayoutChild, {
+            append: attachLayoutChild,
+            remove: detachLayoutChild,
         }),
         rule(Gtk.Stack, Gtk.Widget, {
             when: (_, c) => getSlot(c) === "named" && !!c.name,
@@ -515,6 +561,13 @@ export class GtkRenderer extends BaseRenderer {
             const child = this.resolveChild(rest.children as GnimNode, `${element.name}:child`)
             delete rest.children
             rest.child = child
+        }
+
+        if (!rest.construct && element.prototype instanceof Gtk.LayoutChild) {
+            const child = this.resolveChild(rest.children as GnimNode, `${element.name}:child`)
+            delete rest.children
+            rest.childWidget = child
+            rest.layoutManager = placeholderLayout
         }
 
         const object = this.newObject(element, rest as Partial<CCProps<GObject.Object>>)
