@@ -49,3 +49,12 @@ There is currently no way to inspect the JSX tree at runtime, developers have to
 map GTK tree <-> JSX tree in their head using the GTK debug tool.
 
 Planned: Gnim tool for inspecting the JSX tree
+
+## MCP server
+
+There is no way for AI agents to see or interact with a running Gnim
+application, they can only read the source code.
+
+Planned: an MCP server that exposes the JSX tree of a running application, built
+on top of the inspector, and lets agents query and drive it using the same
+queries as the testing library.
