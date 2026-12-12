@@ -1,5 +1,18 @@
 # Changelog
 
+## gnim 2.1.0
+
+- Added `mapList`, which maps over an `Accessor<Iterable>` or a `Gio.ListModel`
+  and memoizes the result of each item by its id
+- Added `resolveChildren`, which resolves `children` into a reactive list of
+  objects and flattens nested lists such as `<For>`
+
+## @gnim-js/gtk4 2.1.0
+
+- Added `Gtk.LayoutChild` components such as `<Gtk.GridLayoutChild>`, which wrap
+  a widget and forward their properties to its layout child in the parent's
+  layout manager
+
 ## 2.0.0
 
 - Rewrote the reactive system
