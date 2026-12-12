@@ -242,6 +242,38 @@ function MyComponent(props: Props) {
 }
 ```
 
+### `resolveChildren`
+
+Resolves `children` into a reactive flattened list of objects, so that each
+child can be remapped, for example with `<For>`.
+
+```ts
+function resolveChildren(children: GnimNode): Accessor<GObject.Object[]>
+```
+
+Example:
+
+```tsx
+import { For, resolveChildren, type GnimNode } from "gnim"
+
+function Card(props: { children: GnimNode }) {
+  const items = resolveChildren(props.children)
+
+  return (
+    <Gtk.Box>
+      <For each={items}>{(item) => <Gtk.Frame>{item}</Gtk.Frame>}</For>
+    </Gtk.Box>
+  )
+}
+
+return (
+  <Card>
+    <Gtk.Label label="first" />
+    <Gtk.Label label="second" />
+  </Card>
+)
+```
+
 ## Control flow
 
 ::: details TypeScript inference limitation

@@ -1,3 +1,5 @@
+import Gio from "gi://Gio?version=2.0"
+import type GObject from "gi://GObject?version=2.0"
 import { devHooks } from "./dev.js"
 import { resolveNode, type GnimNode } from "./element.js"
 import * as Signal from "./signal.js"
@@ -441,6 +443,117 @@ export function renderEffect<T = void>(fn: (prev?: T) => T): Signal.Fn {
 export function computed<T>(fn: (prev?: T) => T, opts?: StateOptions<NoInfer<T>>): Accessor<T> {
     const computed = new Signal.Computed(fn, opts?.equals)
     return createAccessor(computed.get.bind(computed))
+}
+
+function modelToAccessor<T>(model: Gio.ListModel): Accessor<T[]> {
+    function* getModelItems() {
+        let index = 0
+        let item: GObject.Object | null
+        while ((item = model.get_item(index++)) !== null) {
+            yield item as T
+        }
+    }
+
+    return createAccessor(
+        () => [...getModelItems()],
+        (callback) => {
+            const id = model.connect("items-changed", callback)
+            return () => model.disconnect(id)
+        },
+    )
+}
+
+export interface MapListOptions<Item, Key = Item> {
+    /**
+     * Identifies an item across updates. Defaults to the item itself.
+     */
+    id?(item: Item): Key | Item
+}
+
+/**
+ * Maps over a list memoizing the results by the id of each item.
+ * Each item is mapped untracked in its own {@link Scope}, which is disposed
+ * when the item is removed from the list or replaced by a different item with the same id.
+ *
+ * @example
+ *
+ * ```ts
+ * const [items, setItems] = createState(["a", "b"])
+ * const labels = mapList(items, (item, index) => index.as((i) => `${item} at ${i}`))
+ * ```
+ */
+export function mapList<Item, Mapped, Key = Item>(
+    list: Gio.ListModel | Accessor<Iterable<Item>>,
+    fn: (item: Item, index: Accessor<number>) => Mapped,
+    options: MapListOptions<Item, Key> = {},
+): Accessor<Mapped[]> {
+    const { id = (item: Item) => item } = options
+
+    type MapItem = {
+        item: Item
+        mapped: Mapped
+        index: Signal.Signal<number>
+        indexAccessor: Accessor<number>
+        scope: Signal.Scope
+    }
+
+    const parent = Signal.getScope()
+    const map = new Map<Item | Key, MapItem>()
+    const items = list instanceof Gio.ListModel ? modelToAccessor<Item>(list) : list
+
+    function mapItem(item: Item, indexAccessor: Accessor<number>) {
+        const scope = Signal.createScope({ parent })
+        const mapped = Signal.runScope(scope, () => Signal.untrack(fn, item, indexAccessor))
+        return { scope, mapped }
+    }
+
+    if (parent) {
+        Signal.onCleanup(() => {
+            for (const value of map.values()) {
+                value.scope.dispose()
+            }
+
+            map.clear()
+        })
+    }
+
+    return computed(() => {
+        const values = [...items()]
+        const ids = values.map(id)
+        const idSet = new Set(ids)
+
+        if (idSet.size !== ids.length) {
+            const dupes = new Set(ids.filter((id, i) => ids.indexOf(id) !== i))
+            logError(Error(`duplicate keys in mapList: ${[...dupes].join(", ")}.`))
+        }
+
+        for (const [key, value] of map.entries()) {
+            if (!idSet.has(key)) {
+                value.scope.dispose()
+                map.delete(key)
+            }
+        }
+
+        return values.map((item, i) => {
+            const key = ids[i]
+            const entry = map.get(key)
+            if (entry) {
+                entry.index.set(i)
+                if (!Object.is(entry.item, item)) {
+                    entry.scope.dispose()
+                    entry.item = item
+                    Object.assign(entry, mapItem(item, entry.indexAccessor))
+                }
+                return entry.mapped
+            } else {
+                const index = new Signal.Signal(i)
+                const indexAccessor = createAccessor(index.get.bind(index))
+                const entry = { item, index, indexAccessor, ...mapItem(item, indexAccessor) }
+                map.set(key, entry)
+                return entry.mapped
+            }
+        })
+    })
 }
 
 /**

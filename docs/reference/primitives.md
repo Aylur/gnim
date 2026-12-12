@@ -130,6 +130,34 @@ The computation is lazy: it runs on the first read, and then at most once per
 dependency change, on the next read. Observers are only notified when the result
 changed according to `equals`, which defaults to `Object.is`.
 
+## `mapList`
+
+Maps over a list, memoizing the result of each item by its id. Each item is
+mapped untracked in its own scope, which is disposed when the item is removed
+from the list or replaced by a different item with the same id. This is what
+[`<For>`](./jsx#list-rendering) is built on.
+
+```ts
+function mapList<Item, Mapped, Key = Item>(
+  list: Gio.ListModel | Accessor<Iterable<Item>>,
+  fn: (item: Item, index: Accessor<number>) => Mapped,
+  opts?: { id?(item: Item): Key | Item },
+): Accessor<Mapped[]>
+```
+
+Example:
+
+```ts
+const [items, setItems] = createState(["a", "b"])
+
+const labels = mapList(items, (item, index) => {
+  onCleanup(() => print(`${item} removed`))
+  return computed(() => `${index()}. ${item}`)
+})
+
+setItems(["b"]) // "a removed"
+```
+
 ## `bind`
 
 Creates an `Accessor` on a `GObject.Object`'s `property` or a

@@ -2,7 +2,7 @@ import GObject from "gi://GObject?version=2.0"
 import Gio from "gi://Gio?version=2.0"
 import { describe, expect, it, vi } from "vitest"
 import type { CC, CCProps, GnimNode } from "../lib/jsx/element.js"
-import { For, Fragment, Portal, With, jsx } from "../lib/jsx/element.js"
+import { For, Fragment, Portal, With, resolveChildren, jsx } from "../lib/jsx/element.js"
 import {
     computed,
     createContext,
@@ -857,7 +857,7 @@ describe("<For />", () => {
         )
 
         expect(error).toHaveBeenCalledTimes(1)
-        expect(String(error.mock.calls[0][0])).toContain("duplicate keys in <For>: a")
+        expect(String(error.mock.calls[0][0])).toContain("duplicate keys in mapList: a")
 
         // no error once the keys are unique again
         setItems(["a", "b"])
@@ -1001,6 +1001,118 @@ describe("<For />", () => {
         expect(labels(root)).toEqual(["a:1", "a:2"])
         expect(removed).toHaveLength(2)
         expect(removed.every((widget) => widget.destroyed)).toBe(true)
+
+        dispose()
+    })
+})
+
+describe("resolveChildren", () => {
+    function List(props: { children: GnimNode }) {
+        const items = resolveChildren(props.children)
+        return jsx(For, {
+            each: items,
+            children: (item: GnimNode) => jsx(Box, { children: item }),
+        })
+    }
+
+    it("lets each child be remapped with <For />", () => {
+        const root = new Box()
+        const dispose = renderTree(
+            () =>
+                jsx(List, {
+                    children: [jsx(Widget, { label: "a" }), "b"],
+                }),
+            root,
+        )
+
+        expect(root.children.map((box) => labels(box))).toEqual([["a"], ["b"]])
+
+        dispose()
+    })
+
+    it("follows reactive children", async () => {
+        const [show, setShow] = createState(false)
+
+        const root = new Box()
+        const dispose = renderTree(
+            () =>
+                jsx(List, {
+                    children: [
+                        jsx(Widget, { label: "a" }),
+                        show.as((show) => show && jsx(Widget, { label: "b" })),
+                    ],
+                }),
+            root,
+        )
+
+        expect(root.children.map((box) => labels(box))).toEqual([["a"]])
+
+        setShow(true)
+        await flush()
+
+        expect(root.children.map((box) => labels(box))).toEqual([["a"], ["b"]])
+
+        dispose()
+    })
+
+    it("cleans up children that are removed", async () => {
+        const [show, setShow] = createState(true)
+        const cleanup = vi.fn()
+
+        function Item({ label }: { label: string }) {
+            onCleanup(() => cleanup(label))
+            return jsx(Widget, { label })
+        }
+
+        const root = new Box()
+        const dispose = renderTree(
+            () =>
+                jsx(List, {
+                    children: [
+                        jsx(Item, { label: "a" }),
+                        show.as((show) => show && jsx(Item, { label: "b" })),
+                    ],
+                }),
+            root,
+        )
+
+        setShow(false)
+        await flush()
+
+        expect(cleanup).toHaveBeenCalledWith("b")
+
+        dispose()
+    })
+
+    it("flattens <For /> children into separate items", async () => {
+        const [list1, setList1] = createState(["a", "b"])
+        const [list2, setList2] = createState(["c"])
+
+        const root = new Box()
+        const dispose = renderTree(
+            () =>
+                jsx(List, {
+                    children: [
+                        jsx(For, {
+                            each: list1,
+                            children: (item: string) => jsx(Widget, { label: item }),
+                        }),
+                        jsx(For, {
+                            each: list2,
+                            children: (item: string) => jsx(Widget, { label: item }),
+                        }),
+                    ],
+                }),
+            root,
+        )
+
+        expect(root.children.map((box) => labels(box))).toEqual([["a"], ["b"], ["c"]])
+
+        setList1(["a"])
+        setList2(["c", "d"])
+        await flush()
+
+        expect(root.children.map((box) => labels(box))).toEqual([["a"], ["c"], ["d"]])
 
         dispose()
     })

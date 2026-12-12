@@ -9,6 +9,7 @@ import {
     getContext,
     getScope,
     isAccessor,
+    mapList,
     onCleanup,
     onMount,
     renderEffect,
@@ -1199,6 +1200,83 @@ describe("computed", () => {
         expect(c()).toBe(1)
         dispose()
         expect(cleanup).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe("mapList", () => {
+    it("maps each item once for as long as it stays in the list", () => {
+        const [items, setItems] = createState(["a", "b"])
+        const fn = vi.fn((item: string) => ({ item }))
+        const mapped = mapList(items, fn)
+
+        const [a, b] = mapped()
+        setItems(["b", "a", "c"])
+
+        expect(mapped()).toEqual([b, a, { item: "c" }])
+        expect(mapped()[0]).toBe(b)
+        expect(mapped()[1]).toBe(a)
+        expect(fn).toHaveBeenCalledTimes(3)
+    })
+
+    it("updates the index of moved items", () => {
+        const [items, setItems] = createState(["a", "b"])
+        const mapped = mapList(items, (_, index) => index)
+
+        const [a] = mapped()
+        setItems(["b", "a"])
+        mapped()
+
+        expect(a()).toBe(1)
+    })
+
+    it("disposes the scope of removed items", () => {
+        const [items, setItems] = createState(["a", "b"])
+        const cleanup = vi.fn()
+        const mapped = mapList(items, (item) => onCleanup(() => cleanup(item)))
+
+        mapped()
+        setItems(["b"])
+        mapped()
+
+        expect(cleanup).toHaveBeenCalledExactlyOnceWith("a")
+    })
+
+    it("remaps an item replaced by a different item with the same id", () => {
+        const first = { id: 1, label: "first" }
+        const second = { id: 1, label: "second" }
+        const [items, setItems] = createState([first])
+        const mapped = mapList(items, (item) => item.label, { id: (item) => item.id })
+
+        mapped()
+        setItems([second])
+
+        expect(mapped()).toEqual(["second"])
+    })
+
+    it("maps items untracked", () => {
+        const [items] = createState(["a"])
+        const [other, setOther] = createState(0)
+        const fn = vi.fn((item: string) => `${item}${other()}`)
+        const mapped = mapList(items, fn)
+
+        mapped()
+        setOther(1)
+
+        expect(mapped()).toEqual(["a0"])
+        expect(fn).toHaveBeenCalledTimes(1)
+    })
+
+    it("disposes every item scope with its parent scope", () => {
+        const cleanup = vi.fn()
+
+        createRoot((dispose) => {
+            const [items] = createState(["a", "b"])
+            mapList(items, (item) => onCleanup(() => cleanup(item)))()
+            dispose()
+        })
+
+        expect(cleanup).toHaveBeenCalledWith("a")
+        expect(cleanup).toHaveBeenCalledWith("b")
     })
 })
 

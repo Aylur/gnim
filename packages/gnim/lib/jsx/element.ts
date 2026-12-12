@@ -2,18 +2,9 @@ import Gio from "gi://Gio?version=2.0"
 import GObject from "gi://GObject?version=2.0"
 import { isGObjectCtor, type CamelCase, type Keyof, type PascalCase } from "../util.js"
 import { devHooks } from "./dev.js"
-import { computed, createAccessor, isAccessor, type Accessor } from "./reactive.js"
+import { computed, isAccessor, mapList, type Accessor } from "./reactive.js"
 import { getRenderer } from "./render.js"
-import {
-    createScope,
-    Effect,
-    getScope,
-    onCleanup,
-    runScope,
-    Signal,
-    untrack,
-    type Scope,
-} from "./signal.js"
+import { createScope, Effect, onCleanup, runScope, untrack } from "./signal.js"
 
 export type Props = Record<string, unknown>
 
@@ -145,6 +136,59 @@ export function mountChildren(children: GnimNode, mount?: GObject.Object) {
     mountEffect.run()
 }
 
+function flattenNode(node: GnimNode): GnimNode[] {
+    if (node === undefined || node === null || node === false || node === "") {
+        return []
+    }
+
+    if (isAccessor(node)) {
+        return flattenNode(node())
+    }
+
+    if (typeof node === "object" && !(node instanceof GObject.Object) && Symbol.iterator in node) {
+        return [...node].flatMap(flattenNode)
+    }
+
+    return [node]
+}
+
+function resolveList(
+    nodes: Array<GObject.Object | Accessor<GnimNode>>,
+): Accessor<GObject.Object[]> {
+    const lists = nodes.map((node) => (isAccessor(node) ? resolveSlot(node) : () => [node]))
+    return computed(() => lists.flatMap((list) => list()))
+}
+
+function resolveSlot(slot: Accessor<GnimNode>): Accessor<GObject.Object[]> {
+    const nodes = computed(() => flattenNode(slot()))
+    const lists = mapList(nodes, (node) => resolveList(resolveNode(node)))
+    return computed(() => lists().flatMap((list) => list()))
+}
+
+/**
+ * Resolves `children` into a reactive flattened list of objects, so that each
+ * child can be remapped, for example with `<For>`.
+ *
+ * @example
+ *
+ * ```tsx
+ * function List(props: { children: GnimNode }) {
+ *   const items = resolveChildren(props.children)
+ *
+ *   return (
+ *     <Box>
+ *       <For each={items}>
+ *         {(item) => <Frame>{item}</Frame>}
+ *       </For>
+ *     </Box>
+ *   )
+ * }
+ * ```
+ */
+export function resolveChildren(children: GnimNode): Accessor<GObject.Object[]> {
+    return resolveList(resolveNode(children))
+}
+
 export function resolveNode(node: GnimNode): Array<GObject.Object | Accessor<GnimNode>> {
     const renderer = getRenderer()
 
@@ -196,24 +240,6 @@ export function resolveNode(node: GnimNode): Array<GObject.Object | Accessor<Gni
     }
 }
 
-function modelToAccessor<T>(model: Gio.ListModel): Accessor<T[]> {
-    function* getModelItems() {
-        let index = 0
-        let item: GObject.Object | null
-        while ((item = model.get_item(index++)) !== null) {
-            yield item as T
-        }
-    }
-
-    return createAccessor(
-        () => [...getModelItems()],
-        (callback) => {
-            const id = model.connect("items-changed", callback)
-            return () => model.disconnect(id)
-        },
-    )
-}
-
 export interface ForProps<Item, Key = Item> {
     each: Gio.ListModel | Accessor<Iterable<Item>>
     children: (item: Item, index: Accessor<number>) => GnimNode
@@ -232,71 +258,8 @@ export interface ForProps<Item, Key = Item> {
  * ```
  */
 export function For<Item, Key = Item>(props: ForProps<Item, Key>): GnimNode {
-    const { each, children: mkChild, id = (item: Item) => item } = props
-
-    type MapItem = {
-        item: Item
-        child: ReturnType<typeof resolveNode>
-        index: Signal<number>
-        indexAccessor: Accessor<number>
-        scope: Scope
-    }
-
-    const currentScope = getScope()
-    const map = new Map<Item | Key, MapItem>()
-    const model = each instanceof Gio.ListModel ? modelToAccessor<Item>(each) : each
-
-    onCleanup(() => {
-        for (const value of map.values()) {
-            value.scope.dispose()
-        }
-
-        map.clear()
-    })
-
-    return computed(() => {
-        const items = [...model()]
-        const ids = items.map(id)
-        const idSet = new Set(ids)
-
-        if (idSet.size !== ids.length) {
-            const dupes = new Set(ids.filter((id, i) => ids.indexOf(id) !== i))
-            logError(Error(`duplicate keys in <For>: ${[...dupes].join(", ")}.`))
-        }
-
-        for (const [key, value] of map.entries()) {
-            if (!idSet.has(key)) {
-                value.scope.dispose()
-                map.delete(key)
-            }
-        }
-
-        return items
-            .map((item, i) => {
-                const key = ids[i]
-                const mapItem = map.get(key)
-                if (mapItem) {
-                    mapItem.index.set(i)
-                    if (!Object.is(mapItem.item, item)) {
-                        mapItem.scope.dispose()
-                        mapItem.item = item
-                        mapItem.scope = createScope({ parent: currentScope })
-                        mapItem.child = runScope(mapItem.scope, () =>
-                            resolveNode(mkChild(item, mapItem.indexAccessor)),
-                        )
-                    }
-                    return mapItem.child
-                } else {
-                    const index = new Signal(i)
-                    const indexAccessor = createAccessor(index.get.bind(index))
-                    const scope = createScope({ parent: currentScope })
-                    const child = runScope(scope, () => resolveNode(mkChild(item, indexAccessor)))
-                    map.set(key, { item, child, index, indexAccessor, scope })
-                    return child
-                }
-            })
-            .flat(Infinity)
-    })
+    const { each, children: mkChild, id } = props
+    return mapList(each, (item, index) => resolveNode(mkChild(item, index)), { id })
 }
 
 export interface WithProps<T> {
