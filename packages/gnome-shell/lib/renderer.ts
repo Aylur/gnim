@@ -13,8 +13,8 @@ import St from "gi://St"
 // @ts-expect-error we don't generate versionless to avoid pinning gnome version
 import Clutter from "gi://Clutter"
 
-const _St = St as typeof import("gi://St?version=18").GI.St
-const _Clutter = Clutter as typeof import("gi://Clutter?version=18").GI.Clutter
+const _St = St as typeof import("gi://St?version=51").GI.St
+const _Clutter = Clutter as typeof import("gi://Clutter?version=51").GI.Clutter
 
 export class GnomeRenderer extends BaseRenderer {
     static #instance: GnomeRenderer | null = null

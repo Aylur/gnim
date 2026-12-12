@@ -1,6 +1,6 @@
 #!/usr/bin/env nu
 
-let runtime = $env.GNOME_RUNTIME? | default "50"
+let runtime = $env.GNOME_RUNTIME? | default "51"
 let ci = $env.CI? == "true"
 
 def "main types" [] {

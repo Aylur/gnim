@@ -1,7 +1,7 @@
 {
   description = "Gnim";
 
-  inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
 
   outputs = inputs: let
     systems = ["x86_64-linux" "aarch64-linux"];

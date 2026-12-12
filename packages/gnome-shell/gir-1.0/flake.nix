@@ -2,6 +2,7 @@
   inputs = {
     nixpkgs2511.url = "github:nixos/nixpkgs/nixos-25.11";
     nixpkgs2605.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs2611.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
   };
 
@@ -29,6 +30,7 @@
     packages = forAllSystems (system: {
       gnome49 = bundle inputs.nixpkgs2511 system "17";
       gnome50 = bundle inputs.nixpkgs2605 system "18";
+      gnome51 = bundle inputs.nixpkgs2611 system "51";
     });
   };
 }
