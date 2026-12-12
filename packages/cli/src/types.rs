@@ -1,7 +1,5 @@
 use clap::Args;
-use colored::Colorize;
-use girgen::generator::{Error, Event, gjs};
-use girgen::{default_dirs, girgen};
+use girgen_generator::{DefaultLogger, Event, Logger, Registry, default_dirs, load};
 use std::sync::{Mutex, OnceLock};
 use std::{fs, io, io::Write, path};
 
@@ -61,60 +59,6 @@ static PROGRESS: Mutex<Progress> = Mutex::new(Progress {
     done: 0,
 });
 
-fn stem(path: &path::Path) -> &str {
-    path.file_stem()
-        .and_then(std::ffi::OsStr::to_str)
-        .expect("valid utf8 file name")
-}
-
-fn on_verbose_event(event: Event) {
-    match event {
-        Event::Parsed { file_path } => {
-            eprintln!(
-                "{}: {} {}",
-                "   parsed".green(),
-                stem(file_path),
-                file_path.display().to_string().black()
-            );
-        }
-        Event::ParseFailed { file_path, err } => {
-            eprintln!(
-                "{}: could not parse {} {} {}",
-                "   failed".red(),
-                stem(file_path),
-                file_path.display().to_string().black(),
-                err,
-            );
-        }
-        Event::Ignored { file_path, cause } => {
-            eprintln!(
-                "{}: {}{} {}",
-                "  ignored".yellow(),
-                cause,
-                stem(file_path),
-                file_path.display().to_string().black(),
-            );
-        }
-        Event::Failed { repo, err } => match repo {
-            Some(repo) => {
-                eprintln!("{}: failed to render {} {}", "error".red(), repo, err);
-            }
-            None => {
-                eprintln!("{}: {}", "error".red(), err);
-            }
-        },
-        Event::Generated { repo, out_path } => {
-            eprintln!("{}: {} {}", "generated".green(), repo, out_path.black());
-        }
-        Event::CacheHit { repo, out_path } => {
-            eprintln!("{}: {} {}", "cache hit".green(), repo, out_path.black());
-        }
-        Event::Warning { warning } => {
-            eprintln!("{}: {}", "warning".yellow(), warning);
-        }
-    }
-}
-
 // TODO: impl a progress bar
 fn on_silent_event(event: Event) {
     let mut progress = PROGRESS.lock().unwrap_or_else(|err| err.into_inner());
@@ -139,15 +83,12 @@ fn on_silent_event(event: Event) {
         } => {
             progress.done += 1;
         }
-        Event::Ignored {
-            file_path: _,
-            cause: _,
-        }
-        | Event::Warning { warning: _ }
-        | Event::ParseFailed {
-            file_path: _,
-            err: _,
-        } => return,
+        Event::ReadFailed { .. }
+        | Event::ParseFailed { .. }
+        | Event::ParseRecovered { .. }
+        | Event::Duplicate { .. }
+        | Event::Ignored { .. }
+        | Event::Warning { .. } => return,
     }
 
     let mut out = io::stderr();
@@ -157,7 +98,7 @@ fn on_silent_event(event: Event) {
 
 fn on_event(event: Event) {
     if *VERBOSE.get().unwrap_or(&false) {
-        on_verbose_event(event);
+        DefaultLogger.log(event);
     } else {
         on_silent_event(event);
     }
@@ -170,22 +111,22 @@ pub async fn types(args: &TypeArgs) -> Result<(), String> {
     dirs.sort();
     dirs.dedup();
 
-    let girgen_args = girgen::Args {
-        dirs,
-        ignore: args.ignore.clone(),
-        on_event,
-        generator: gjs::TypeScript {
-            alias: args.alias,
-            outdir: format!("{}/gi", args.outdir),
-        },
-    };
+    let logger: &dyn Logger = &on_event;
+    let repositories = load(&dirs, &args.ignore, logger);
+    let registry = Registry::new(&repositories);
 
-    let result = girgen(girgen_args)
-        .map_err(|err| match err {
-            Error::Empty => "nothing to generate".to_string(),
-            Error::FsError(error) => error.to_string(),
+    let result = if registry.repositories().is_empty() {
+        Err("nothing to generate".to_string())
+    } else {
+        girgen_gjs::generate(girgen_gjs::GjsArgs {
+            registry: &registry,
+            outdir: &format!("{}/gi", args.outdir),
+            alias: args.alias,
+            logger,
         })
-        .and_then(|_| write_gnim_env(&args.outdir));
+        .map_err(|err| err.to_string())
+        .and_then(|_| write_gnim_env(&args.outdir))
+    };
 
     if !args.verbose {
         eprintln!();

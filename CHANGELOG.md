@@ -13,6 +13,11 @@
   a widget and forward their properties to its layout child in the parent's
   layout manager
 
+## gnim CLI 2.1.0
+
+- Updated rolldown to 1.5.0
+- Updated girgen to 0.6, which adds generics to types such as Gio.ListModel
+
 ## 2.0.0
 
 - Rewrote the reactive system

@@ -88,7 +88,7 @@ impl rolldown_plugin::Plugin for GnimDevPlugin {
         async move {
             if matches!(args.module_type, ModuleType::Jsx | ModuleType::Tsx) {
                 return match transform_code(&code, &id) {
-                    Ok(Some(transformed)) => Ok(Some(rolldown_plugin::HookTransformOutput {
+                    Ok(Some(mut transformed)) => Ok(Some(rolldown_plugin::HookTransformOutput {
                         code: Some(transformed.to_string()),
                         map: transformed
                             .source_map(SourceMapOptions {
@@ -127,7 +127,7 @@ impl rolldown_plugin::Plugin for GnimDevPlugin {
         async move {
             let versions = module_tracker.read().unwrap();
             match transform_imports(&code, &chunk_filename, &versions) {
-                Ok(Some(transformed)) => Ok(Some(rolldown_plugin::HookRenderChunkOutput {
+                Ok(Some(mut transformed)) => Ok(Some(rolldown_plugin::HookRenderChunkOutput {
                     code: transformed.to_string(),
                     map: transformed
                         .source_map(SourceMapOptions {

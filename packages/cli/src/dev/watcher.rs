@@ -128,7 +128,7 @@ fn create_watcher(args: DevWatcherArgs, watcher_restart_tx: mpsc::UnboundedSende
     )
     .expect("Failed to create watcher");
 
-    watcher.run();
+    watcher.run().expect("Failed to start watcher");
     watcher
 }
 
