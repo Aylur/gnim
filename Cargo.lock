@@ -853,9 +853,9 @@ dependencies = [
 
 [[package]]
 name = "girgen-generator"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f28ec0b5fe8c79c3be3f0e8e5ab96cb699f96fcc453ce7758c084363e37e0049"
+checksum = "dfaeb2b46b8c3ad1d6460248d0599513f10c1989b43a7a571f0a6bf393b5e3a2"
 dependencies = [
  "colored",
  "girgen-parser",
@@ -865,9 +865,9 @@ dependencies = [
 
 [[package]]
 name = "girgen-gjs"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d701b797a0fb60d10378a2bc25f1e03e474019904d8a2deb5c2a477f21322a8"
+checksum = "b7bac47b612e76269d4404680baa1ab94ce183c93cb1a7439bebf2a2b107c51f"
 dependencies = [
  "girgen-generator",
  "girgen-parser",
@@ -881,9 +881,9 @@ dependencies = [
 
 [[package]]
 name = "girgen-parser"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae566aeb24eefbacfce031443b8ac093b1523ccfb9577e6bf2609c423c583a4b"
+checksum = "9a6a3f8d49865edfd43ec4fa1976575dd787fabe2731a50a6891ee1260246ea5"
 dependencies = [
  "quick-xml",
 ]
@@ -896,7 +896,7 @@ checksum = "1e8da5487797b4528b6a558daae932b4ff73957ac7258c9325a02941e9d35f3e"
 
 [[package]]
 name = "gnim"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "clap",
  "colored",

@@ -1,22 +1,24 @@
 # Changelog
 
+## gnim 2.1.1
+
+- Updated girgen to 0.6.1, which restores the callback types of closure
+  parameters such as in `Gio.bus_own_name`
+
 ## gnim 2.1.0
 
 - Added `mapList`, which maps over an `Accessor<Iterable>` or a `Gio.ListModel`
   and memoizes the result of each item by its id
 - Added `resolveChildren`, which resolves `children` into a reactive list of
   objects and flattens nested lists such as `<For>`
+- Updated rolldown to 1.5.0
+- Updated girgen to 0.6, which adds generics to types such as Gio.ListModel
 
 ## @gnim-js/gtk4 2.1.0
 
 - Added `Gtk.LayoutChild` components such as `<Gtk.GridLayoutChild>`, which wrap
   a widget and forward their properties to its layout child in the parent's
   layout manager
-
-## gnim CLI 2.1.0
-
-- Updated rolldown to 1.5.0
-- Updated girgen to 0.6, which adds generics to types such as Gio.ListModel
 
 ## 2.0.0
 

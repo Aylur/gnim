@@ -1,6 +1,6 @@
 [package]
 name = "gnim"
-version = "2.1.0"
+version = "2.1.1"
 edition = "2024"
 license = "MIT"
 description = "Gnim CLI"
@@ -12,8 +12,8 @@ include = ["/src"]
 clap = { version = "4", features = ["derive"] }
 quick-xml = "0.42"
 colored = "3"
-girgen-generator = "0.6.0"
-girgen-gjs = "0.6.0"
+girgen-generator = "0.6.1"
+girgen-gjs = "0.6.1"
 grass = "0.13.4"
 lightningcss = "1.0.0-alpha.72"
 serde = { version = "1", features = ["derive"] }
