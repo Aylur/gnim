@@ -7,7 +7,6 @@ export default defineConfig(
     eslint.configs.recommended,
     ...tseslint.configs.recommended,
     {
-        ignores: ["docs/.vitepress/", "dist/", ".gnim/", "target/"],
         languageOptions: {
             parserOptions: {
                 tsconfigRootDir: import.meta.dirname,
