@@ -1,5 +1,13 @@
 # Changelog
 
+## @gnim-js/gnome-shell 2.1.0
+
+- Added GNOME 51 support
+
+## create-gnim 2.0.1
+
+- Added GNOME 51 support
+
 ## gnim 2.1.1
 
 - Updated girgen to 0.6.1, which restores the callback types of closure

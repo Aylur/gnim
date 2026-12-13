@@ -34,7 +34,7 @@ Generates TypeScript annotations from installed `.gir` files.
 gnim types --alias -i Gtk-3.0 -i Gdk-3.0
 
 # include gir files shipped by @gnim-js/gnome-shell
-gnim types -d node_modules/@gnim-js/gnome-shell/gir-1.0/gnome50 --alias
+gnim types -d node_modules/@gnim-js/gnome-shell/gir-1.0/gnome51 --alias
 ```
 
 ## `gnim schemas`

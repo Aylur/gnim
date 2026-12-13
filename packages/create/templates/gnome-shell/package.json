@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@gnim-js/gnome-shell": "^2.0.0",
+    "@gnim-js/gnome-shell": "^2.1.0",
     "@gnim-js/gtk4": "^2.0.0",
     "gnim": "^2.0.0"
   },

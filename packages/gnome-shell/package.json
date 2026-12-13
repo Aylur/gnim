@@ -1,6 +1,6 @@
 {
     "name": "@gnim-js/gnome-shell",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "type": "module",
     "author": "Aylur",
     "license": "MIT",
@@ -42,7 +42,8 @@
     "files": [
         "dist",
         "gir-1.0/gnome49",
-        "gir-1.0/gnome50"
+        "gir-1.0/gnome50",
+        "gir-1.0/gnome51"
     ],
     "engines": {
         "gjs": ">=1.83.0"

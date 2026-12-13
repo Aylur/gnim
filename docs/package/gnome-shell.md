@@ -137,9 +137,9 @@ The package ships types for three GNOME shell JavaScript module:
 
 Types for GNOME Shell libraries (`Clutter`, `Cogl`, `Meta`, `Mtk`, `St`,
 `Shell`, `Gvc`) have to be generated. The package ships their `.gir` files under
-`gir-1.0/gnome<version>` (`gnome49` and `gnome50`), which can be fed to the
-[CLI](/reference/cli#gnim-types):
+`gir-1.0/gnome<version>` (`gnome49`, `gnome50` and `gnome51`), which can be fed
+to the [CLI](/reference/cli#gnim-types):
 
 ```sh
-gnim types -d node_modules/@gnim-js/gnome-shell/gir-1.0/gnome50 --alias
+gnim types -d node_modules/@gnim-js/gnome-shell/gir-1.0/gnome51 --alias
 ```
