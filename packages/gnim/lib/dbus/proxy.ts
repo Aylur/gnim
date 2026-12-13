@@ -171,7 +171,7 @@ export function createProxyClass(info: Gio.DBusInterfaceInfo, gtypeName?: string
         #propertyCache = new Map<string, unknown>()
 
         #getCachedProperty(name: string): unknown {
-            if (!this.#proxy.gInterfaceInfo.lookup_property(name)) {
+            if (!this.#proxy.gInterfaceInfo?.lookup_property(name)) {
                 throw Error(`cannot get unknown property "${name}"`)
             }
 
@@ -211,7 +211,7 @@ export function createProxyClass(info: Gio.DBusInterfaceInfo, gtypeName?: string
             const names = new Set([...Object.keys(changed.deepUnpack()), ...invalidated])
 
             for (const name of names) {
-                if (this.#proxy.gInterfaceInfo.lookup_property(name)) {
+                if (this.#proxy.gInterfaceInfo?.lookup_property(name)) {
                     this.#propertyCache.delete(name)
                     this.notify(kebabcase(name))
                 }
@@ -224,14 +224,14 @@ export function createProxyClass(info: Gio.DBusInterfaceInfo, gtypeName?: string
             signal: string,
             parameters: GLib.Variant,
         ) {
-            if (this.#proxy.gInterfaceInfo.lookup_signal(signal)) {
+            if (this.#proxy.gInterfaceInfo?.lookup_signal(signal)) {
                 const params = parameters.deepUnpack() as Iterable<unknown>
                 GObject.signal_emit_by_name(this, kebabcase(signal), ...params)
             }
         }
 
         #invokeMethod(methodName: string, args: unknown[]): Promise<unknown> {
-            const method = this.#proxy.gInterfaceInfo.lookup_method(methodName)
+            const method = this.#proxy.gInterfaceInfo?.lookup_method(methodName)
             if (!method) throw Error(`cannot invoke unknown method "${methodName}"`)
 
             const signature = `(${method.in_args.map((a) => a.signature).join("")})`
@@ -255,7 +255,7 @@ export function createProxyClass(info: Gio.DBusInterfaceInfo, gtypeName?: string
         }
 
         #setProperty(name: string, value: unknown): Promise<GLib.Variant<"()">> {
-            const prop = this.#proxy.gInterfaceInfo.lookup_property(name)
+            const prop = this.#proxy.gInterfaceInfo?.lookup_property(name)
             if (!prop) throw Error(`cannot set unknown property ${name}`)
 
             const { READABLE } = Gio.DBusPropertyInfoFlags
