@@ -5,9 +5,6 @@ on:
         branches:
             - "**"
 
-env:
-    GNOME_RUNTIME: "50"
-
 defaults:
     run:
         shell: nix develop --command bash -e {0}
