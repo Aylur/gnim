@@ -15,11 +15,7 @@ import {
 } from "gnim"
 import { register } from "gnim/gobject"
 
-export type Item<T extends GObject.Object> = Omit<Gtk.ListItem, "item" | "get_item"> & {
-    item: T | null
-    get_item(): T | null
-}
-
+export type Item<T extends GObject.Object> = Gtk.ListItem<T>
 export type Factory<T extends GObject.Object> = (item: Accessor<Item<T> | null>) => GnimNode
 
 @register({ GTypeName: "GnimListItemFactoryChild" })
@@ -57,31 +53,25 @@ class ListItemFactoryChild<T extends GObject.Object> extends GObject.Object impl
     }
 }
 
-function factoryHandler<T extends GObject.Object>(fn: (item: Item<T>) => void) {
-    return function handler(_: Gtk.SignalListItemFactory, item: GObject.Object) {
-        fn(item as Item<T>)
-    }
-}
-
 export function createListItemFactory<T extends GObject.Object>(
     fn: Factory<T>,
 ): Gtk.ListItemFactory {
     const scope = getScope()
     const itemMap = new Map<Item<T>, ListItemFactoryChild<T>>()
 
-    return newObject(Gtk.SignalListItemFactory, {
-        onSetup: factoryHandler<T>((item) => {
+    return newObject(Gtk.SignalListItemFactory<Item<T>>, {
+        onSetup(_, item) {
             itemMap.set(item, new ListItemFactoryChild(item, scope, fn))
-        }),
-        onTeardown: factoryHandler<T>((item) => {
+        },
+        onTeardown(_, item) {
             itemMap.get(item)?.teardown()
             itemMap.delete(item)
-        }),
-        onBind: factoryHandler<T>((item) => {
+        },
+        onBind(_, item) {
             itemMap.get(item)?.setValue(item)
-        }),
-        onUnbind: factoryHandler<T>((item) => {
+        },
+        onUnbind(_, item) {
             itemMap.get(item)?.setValue(null)
-        }),
+        },
     })
 }
