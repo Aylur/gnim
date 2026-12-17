@@ -1,5 +1,24 @@
 # Changelog
 
+## gnim 2.1.2
+
+- Use versionless `gi://` imports to comply with GNOME Shell extension
+  guidelines
+
+## @gnim-js/gtk4 2.1.1
+
+- Use versionless `gi://` imports to comply with GNOME Shell extension
+  guidelines
+
+## @gnim-js/gnome-shell 2.1.1
+
+- Use versionless `gi://` imports to comply with GNOME Shell extension
+  guidelines
+
+## create-gnim 2.0.2
+
+- Updated the gnome-shell template to follow GNOME Shell extension guidelines
+
 ## @gnim-js/gnome-shell 2.1.0
 
 - Added GNOME 51 support
