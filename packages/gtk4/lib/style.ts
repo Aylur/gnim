@@ -3,8 +3,8 @@ if (!import.meta.GNIM_DISABLE_GLOBAL_OVERRIDES) {
     Gtk.default.init()
 }
 
-import Gdk from "gi://Gdk"
-import Gtk from "gi://Gtk"
+import Gdk from "gi://Gdk?version=4.0"
+import Gtk from "gi://Gtk?version=4.0"
 import { computed, onCleanup, type Accessor, type MaybeAccessor } from "gnim"
 import { loadCss } from "./renderer.js"
 

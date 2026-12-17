@@ -2,22 +2,20 @@
 
 ## gnim 2.1.2
 
-- Use versionless `gi://` imports to comply with GNOME Shell extension
-  guidelines
+- Annotate module-level state as pure so bundlers can tree-shake it
 
 ## @gnim-js/gtk4 2.1.1
 
-- Use versionless `gi://` imports to comply with GNOME Shell extension
-  guidelines
+- Drop `GtkRenderer.get` when `import.meta.GNIM_DISABLE_GLOBAL_OVERRIDES` is set
 
 ## @gnim-js/gnome-shell 2.1.1
 
-- Use versionless `gi://` imports to comply with GNOME Shell extension
-  guidelines
+- Removed `render` and `GnomeRenderer.get`
 
 ## create-gnim 2.0.2
 
 - Updated the gnome-shell template to follow GNOME Shell extension guidelines
+- The gnome-shell template strips versions from `gi://` imports when bundling
 
 ## @gnim-js/gnome-shell 2.1.0
 

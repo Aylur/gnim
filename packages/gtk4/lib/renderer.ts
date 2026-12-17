@@ -1,6 +1,6 @@
-import Gio from "gi://Gio"
-import GObject from "gi://GObject"
-import Gtk from "gi://Gtk"
+import Gio from "gi://Gio?version=2.0"
+import GObject from "gi://GObject?version=2.0"
+import Gtk from "gi://Gtk?version=4.0"
 import {
     appendChild,
     BaseRenderer,
@@ -18,7 +18,7 @@ import {
 } from "gnim"
 
 // optional
-const Adw = await import("gi://Adw").then((mod) => mod.default).catch(() => null)
+const Adw = await import("gi://Adw?version=1").then((mod) => mod.default).catch(() => null)
 
 const slots = new WeakMap<GObject.Object, string>()
 const FALLTHROUGH = false

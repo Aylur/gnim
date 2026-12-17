@@ -1,5 +1,5 @@
-import Gio from "gi://Gio"
-import GObject from "gi://GObject"
+import Gio from "gi://Gio?version=2.0"
+import GObject from "gi://GObject?version=2.0"
 import { isGObjectCtor, type CamelCase, type Keyof, type PascalCase } from "../util.js"
 import { devHooks } from "./dev.js"
 import { computed, isAccessor, mapList, type Accessor } from "./reactive.js"

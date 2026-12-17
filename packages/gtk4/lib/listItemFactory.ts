@@ -1,5 +1,5 @@
-import GObject from "gi://GObject"
-import Gtk from "gi://Gtk"
+import GObject from "gi://GObject?version=2.0"
+import Gtk from "gi://Gtk?version=4.0"
 import {
     appendChild,
     createRoot,

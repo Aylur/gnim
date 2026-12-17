@@ -1,4 +1,4 @@
-import GObject from "gi://GObject"
+import GObject from "gi://GObject?version=2.0"
 
 type Type = { $gtype: GObject.GType }
 

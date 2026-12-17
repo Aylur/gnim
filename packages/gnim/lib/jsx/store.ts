@@ -1,4 +1,4 @@
-import GObject from "gi://GObject"
+import GObject from "gi://GObject?version=2.0"
 import { kebabcase, type Keyof } from "../util.js"
 import {
     computed,

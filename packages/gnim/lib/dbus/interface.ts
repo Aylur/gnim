@@ -1,5 +1,5 @@
-import Gio from "gi://Gio"
-import GObject from "gi://GObject"
+import Gio from "gi://Gio?version=2.0"
+import GObject from "gi://GObject?version=2.0"
 import { xml, type DeepInferVariant, type KebabCase, type XmlNode } from "../util.js"
 
 type TypeDeclaration = string | { type: string; name: string }

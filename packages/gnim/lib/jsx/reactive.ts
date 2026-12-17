@@ -1,5 +1,5 @@
-import Gio from "gi://Gio"
-import type GObject from "gi://GObject"
+import Gio from "gi://Gio?version=2.0"
+import type GObject from "gi://GObject?version=2.0"
 import { devHooks } from "./dev.js"
 import { resolveNode, type GnimNode } from "./element.js"
 import * as Signal from "./signal.js"

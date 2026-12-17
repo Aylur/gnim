@@ -1,5 +1,5 @@
-import GLib from "gi://GLib"
-import GObject from "gi://GObject"
+import GLib from "gi://GLib?version=2.0"
+import GObject from "gi://GObject?version=2.0"
 import { createGTypeName, isGObjectCtor, kebabcase, snakecase } from "../util.js"
 import { pspecFromGType } from "./gtype.js"
 import { getMetadata } from "./reflect.js"

@@ -1,4 +1,4 @@
-import GObject from "gi://GObject"
+import GObject from "gi://GObject?version=2.0"
 
 export { type Annotations, gtype } from "./gtype.js"
 export * from "./decorators.js"

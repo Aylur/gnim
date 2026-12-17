@@ -1,4 +1,4 @@
-import { defineConfig, type RolldownOptions } from "rolldown"
+import { defineConfig, type Plugin, type RolldownOptions } from "rolldown"
 
 // move vendored npm packages to a vendor directory
 // so that they are easier to review
@@ -29,10 +29,23 @@ function entryFileNames(chunk: {
   return `vendor/${pkg}/${inner}.js`
 }
 
+// extension guidelines require versionless imports
+const versionlessGiImports: Plugin = {
+  name: "versionless-gi-imports",
+  resolveId(id, importer) {
+    if (!id.startsWith("gi://")) return
+    if (importer?.includes("/node_modules/")) {
+      return { id: id.replace(/\?.*$/, ""), external: true }
+    }
+    return { id, external: true }
+  },
+}
+
 export default defineConfig({
   tsconfig: "tsconfig.json",
-  external: /^(gi|resource):|^(gi|gettext|system|console|cairo)$/,
+  external: /^resource:|^(gi|gettext|system|console|cairo)$/,
   input: ["extension.ts", "prefs.ts"],
+  plugins: [versionlessGiImports],
   output: {
     dir: "dist",
     format: "esm",
