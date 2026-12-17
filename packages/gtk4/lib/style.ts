@@ -1,14 +1,14 @@
-import Gdk from "gi://Gdk?version=4.0"
-import Gtk from "gi://Gtk?version=4.0"
+if (!import.meta.GNIM_DISABLE_GLOBAL_OVERRIDES) {
+    const Gtk = await import("gi://Gtk?version=4.0")
+    Gtk.default.init()
+}
+
+import Gdk from "gi://Gdk"
+import Gtk from "gi://Gtk"
 import { computed, onCleanup, type Accessor, type MaybeAccessor } from "gnim"
 import { loadCss } from "./renderer.js"
 
 type Prettify<T> = { [K in keyof T]: T[K] } & {}
-
-// @ts-expect-error let gnome-shell extensions disable it
-if (!import.meta.GNIM_DISABLE_GLOBAL_OVERRIDES) {
-    Gtk.init()
-}
 
 function fnv1aHash(str: string) {
     let hash = 0x811c9dc5

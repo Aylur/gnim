@@ -43,6 +43,7 @@ export default defineConfig({
   treeshake: {
     // remove unused gi imports such as `import "gi://GLib"`
     moduleSideEffects: false,
+    propertyReadSideEffects: false,
   },
   transform: {
     jsx: {

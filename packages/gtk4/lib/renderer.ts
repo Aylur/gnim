@@ -1,6 +1,6 @@
-import Gio from "gi://Gio?version=2.0"
-import GObject from "gi://GObject?version=2.0"
-import Gtk from "gi://Gtk?version=4.0"
+import Gio from "gi://Gio"
+import GObject from "gi://GObject"
+import Gtk from "gi://Gtk"
 import {
     appendChild,
     BaseRenderer,
@@ -18,16 +18,14 @@ import {
 } from "gnim"
 
 // optional
-const Adw = await import("gi://Adw?version=1").then((mod) => mod.default).catch(() => null)
+const Adw = await import("gi://Adw").then((mod) => mod.default).catch(() => null)
 
 const slots = new WeakMap<GObject.Object, string>()
 const FALLTHROUGH = false
 const noop = () => {}
 
-const dummyBuilder = new Gtk.Builder()
 const cssProviders = new WeakMap<Gtk.Widget, Gtk.CssProvider>()
 const cssClasses = new WeakMap<Gtk.Widget, string[]>()
-const placeholderLayout = new Gtk.CustomLayout()
 const layoutChildHandlers = new WeakMap<Gtk.LayoutChild, number>()
 
 /**
@@ -177,12 +175,16 @@ function notebookPageOfTab(notebook: Gtk.Notebook, tab: Gtk.Widget) {
 }
 
 export class GtkRenderer extends BaseRenderer {
-    static #instance: GtkRenderer | null = null
+    declare private static instance: GtkRenderer | null
+    declare static get: () => GtkRenderer
 
-    static get() {
-        if (!this.#instance) this.#instance = new GtkRenderer()
-        return this.#instance
+    static {
+        if (!import.meta.GNIM_DISABLE_GLOBAL_OVERRIDES) {
+            this.get = () => (this.instance ??= new GtkRenderer())
+        }
     }
+
+    private dummyBuilder = new Gtk.Builder()
 
     private preconstructChild: ReadonlyArray<Ctor<GObject.Object>> = [
         Gtk.StackPage,
@@ -567,7 +569,7 @@ export class GtkRenderer extends BaseRenderer {
             const child = this.resolveChild(rest.children as GnimNode, `${element.name}:child`)
             delete rest.children
             rest.childWidget = child
-            rest.layoutManager = placeholderLayout
+            rest.layoutManager = new Gtk.CustomLayout()
         }
 
         const object = this.newObject(element, rest as Partial<CCProps<GObject.Object>>)
@@ -627,7 +629,7 @@ export class GtkRenderer extends BaseRenderer {
         if (this.applyRules("append", parent, child)) return
 
         if (parent instanceof Gtk.Buildable) {
-            return parent.vfunc_add_child(dummyBuilder, child, getSlot(child))
+            return parent.vfunc_add_child(this.dummyBuilder, child, getSlot(child))
         }
 
         throw new MissingMethodError("appendChild", parent, child)

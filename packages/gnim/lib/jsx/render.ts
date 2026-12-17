@@ -1,4 +1,4 @@
-import GObject from "gi://GObject?version=2.0"
+import GObject from "gi://GObject"
 import { kebabcase, snakecase } from "../util.js"
 import {
     mountChildren,

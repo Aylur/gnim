@@ -1,4 +1,4 @@
-import GObject from "gi://GObject?version=2.0"
+import GObject from "gi://GObject"
 import { kebabcase, type Keyof } from "../util.js"
 import {
     computed,
@@ -8,6 +8,8 @@ import {
     type MaybeAccessor,
 } from "./reactive.js"
 import { Computed, onCleanup, Signal, withScopeStack, type Fn } from "./signal.js"
+
+const never = () => false
 
 export type Store<S = Record<string | symbol, unknown>> = S & {
     $readableProperties: S
@@ -178,7 +180,7 @@ export function bind(object: Bindable, key: string | symbol, ...props: string[])
             }
             return v
         },
-        { equals: () => false },
+        { equals: never },
     )
 }
 

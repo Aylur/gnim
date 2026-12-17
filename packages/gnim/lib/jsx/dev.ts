@@ -20,7 +20,7 @@ interface DevHooks {
     createElementScope(node: ConstructorNode, scope: Scope): void
 }
 
-export const devHooks: DevHooks = {
+export const devHooks: DevHooks = /* @__PURE__ */ {
     createState: (init) => init,
     createElementScope: () => {},
 }

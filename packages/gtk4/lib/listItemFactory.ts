@@ -1,6 +1,5 @@
-import { render } from "./renderer.js"
-import GObject from "gi://GObject?version=2.0"
-import Gtk from "gi://Gtk?version=4.0"
+import GObject from "gi://GObject"
+import Gtk from "gi://Gtk"
 import {
     appendChild,
     createRoot,
@@ -14,6 +13,7 @@ import {
     type Scope,
 } from "gnim"
 import { register } from "gnim/gobject"
+import { render } from "./renderer.js"
 
 export type Item<T extends GObject.Object> = Gtk.ListItem<T>
 export type Factory<T extends GObject.Object> = (item: Accessor<Item<T> | null>) => GnimNode

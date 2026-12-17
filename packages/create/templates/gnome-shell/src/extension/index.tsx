@@ -1,19 +1,20 @@
-import { render } from "@gnim-js/gnome-shell"
+import { GnomeRenderer } from "@gnim-js/gnome-shell"
 import type { Console } from "console"
 import type { GettextDomain } from "gnim/intl"
 import type { CreateSettings } from "gnim/schema"
-import { createContext, getContext } from "gnim"
+import { createContext, getContext, render } from "gnim"
 import { createDomain } from "gnim/intl"
 import { createSettings } from "gnim/schema"
-import { schema } from "../org.gnome.shell.extensions.__extension-id__.gschema"
+import { createExtensionSchema } from "../org.gnome.shell.extensions.__extension-id__.gschema"
 import { Extension } from "resource:///org/gnome/shell/extensions/extension.js"
 import PanelButton from "./PanelButton"
 
 interface ExtensionContext {
   logger: Console
   gettext: GettextDomain
-  settings: CreateSettings<typeof schema>
+  settings: CreateSettings<ReturnType<typeof createExtensionSchema>>
   extension: Extension
+  renderer: GnomeRenderer
 }
 
 const ExtensionContext = createContext<ExtensionContext | null>(null)
@@ -26,14 +27,16 @@ export function useExtension() {
 
 export default class extends Extension {
   override enable(): void {
+    const renderer = new GnomeRenderer()
     const ctx: ExtensionContext = {
       gettext: createDomain(this),
-      settings: createSettings(this.getSettings(), schema),
+      settings: createSettings(this.getSettings(), createExtensionSchema()),
       logger: this.getLogger(),
       extension: this,
+      renderer,
     }
 
-    this.disable = render(() => (
+    this.disable = render(renderer, () => (
       <ExtensionContext value={ctx}>
         <PanelButton />
       </ExtensionContext>

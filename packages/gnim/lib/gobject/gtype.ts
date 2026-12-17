@@ -1,5 +1,5 @@
-import GLib from "gi://GLib?version=2.0"
-import GObject from "gi://GObject?version=2.0"
+import GLib from "gi://GLib"
+import GObject from "gi://GObject"
 import type { KebabCase } from "../util.js"
 // @ts-expect-error missing union type
 import GIRepository from "gi://GIRepository"
@@ -157,7 +157,6 @@ declare global {
     }
 }
 
-// @ts-expect-error let gnome-shell extensions disable it
 if (!import.meta.GNIM_DISABLE_GLOBAL_OVERRIDES) {
     Function.$gtype = GObject.TYPE_JSOBJECT as FunctionConstructor["$gtype"]
     Array.$gtype = GObject.TYPE_JSOBJECT as ArrayConstructor["$gtype"]
