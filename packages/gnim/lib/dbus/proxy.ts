@@ -18,8 +18,10 @@ import {
 
 export const createProxyName = (s: string) => pascalcase(s.replaceAll(".", "_")) + "Proxy"
 
+type AsyncFn<T> = T extends (...args: infer A) => infer R ? (...args: A) => Promise<R> : never
+
 type ProxyMethods<T extends InterfaceDeclaration> = {
-    [K in keyof Methods<T>]: (...args: Methods<T>[K]["in"]) => Promise<Methods<T>[K]["out"]>
+    [K in keyof Methods<T>]: AsyncFn<Methods<T>[K]>
 }
 
 export type ProxyInstance<T extends InterfaceDeclaration> = DBusGObject<T> &
@@ -313,9 +315,9 @@ export interface CallOptions extends Options {
 export async function call<T extends InterfaceDeclaration, M extends keyof Methods<T>>(
     interfaceInfo: InterfaceInfo<T>,
     methodName: M,
-    parameters: Methods<T>[M]["in"],
+    parameters: Parameters<Methods<T>[M]>,
     options?: CallOptions,
-): Promise<Methods<T>[M]["out"]> {
+): Promise<ReturnType<Methods<T>[M]>> {
     return new Promise((resolve, reject) => {
         const name = methodName as string
         const method = interfaceInfo?.lookup_method(name)
@@ -336,7 +338,7 @@ export async function call<T extends InterfaceDeclaration, M extends keyof Metho
             options?.cancellable ?? null,
             (_, res) => {
                 try {
-                    resolve(connection.call_finish(res).deepUnpack() as Methods<T>[M]["out"])
+                    resolve(connection.call_finish(res).deepUnpack() as ReturnType<Methods<T>[M]>)
                 } catch (error) {
                     reject(error)
                 }
@@ -352,9 +354,9 @@ export async function call<T extends InterfaceDeclaration, M extends keyof Metho
 export function callSync<T extends InterfaceDeclaration, M extends keyof Methods<T>>(
     interfaceInfo: InterfaceInfo<T>,
     methodName: M,
-    parameters: Methods<T>[M]["in"],
+    parameters: Parameters<Methods<T>[M]>,
     options?: CallOptions,
-): Methods<T>[M]["out"] {
+): ReturnType<Methods<T>[M]> {
     const name = methodName as string
     const method = interfaceInfo?.lookup_method(name)
     if (!method) throw Error(`cannot invoke unknown method "${name}"`)
@@ -374,7 +376,7 @@ export function callSync<T extends InterfaceDeclaration, M extends keyof Methods
         options?.cancellable ?? null,
     )
 
-    return result.deepUnpack() as Methods<T>[M]["out"]
+    return result.deepUnpack() as ReturnType<Methods<T>[M]>
 }
 
 /**
@@ -560,7 +562,7 @@ export interface SignalSubscribeOptions extends Options {
 export function signalSubscribe<T extends InterfaceDeclaration, S extends keyof Signals<T>>(
     interfaceInfo: InterfaceInfo<T>,
     signalName: S,
-    callback: (...parameters: Signals<T>[S]) => void,
+    callback: (...parameters: Parameters<Signals<T>[S]>) => void,
     options?: SignalSubscribeOptions,
 ): () => void {
     const name = signalName as string
@@ -579,7 +581,7 @@ export function signalSubscribe<T extends InterfaceDeclaration, S extends keyof 
         options?.arg0 ?? null,
         options?.flags ?? Gio.DBusSignalFlags.NONE,
         (_connection, _sender, _path, _iface, _signal, parameters) => {
-            callback(...(parameters.deepUnpack() as Signals<T>[S]))
+            callback(...(parameters.deepUnpack() as Parameters<Signals<T>[S]>))
         },
     )
 

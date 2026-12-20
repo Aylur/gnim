@@ -20,11 +20,14 @@ const { READABLE, WRITABLE } = Gio.DBusPropertyInfoFlags
 export const createServiceName = (s: string) => pascalcase(s.replaceAll(".", "_")) + "Service"
 
 type MaybePromise<T> = T | Promise<T>
-type ServiceMethodReturn<Out> = MaybePromise<Out extends [] ? void | [] : Out>
+type MaybeVoid<T> = T extends [] ? void | [] : T
+
+type ServiceMethod<T> = T extends (...args: infer A) => infer R
+    ? (...args: A) => MaybePromise<MaybeVoid<R>>
+    : never
+
 type ServiceMethods<T extends InterfaceDeclaration> = {
-    [K in keyof Methods<T>]: (
-        ...args: Methods<T>[K]["in"]
-    ) => ServiceMethodReturn<Methods<T>[K]["out"]>
+    [K in keyof Methods<T>]: ServiceMethod<Methods<T>[K]>
 }
 
 export type ServiceImplementation<T extends InterfaceDeclaration> = ReadOnlyProperties<T> &
@@ -35,12 +38,7 @@ type PropertyNotifiers<T extends InterfaceDeclaration> = {
     [K in keyof ReadableProperties<T>]: () => void
 }
 
-type SignalEmitters<T extends InterfaceDeclaration> = {
-    [K in keyof Signals<T>]: (...args: Signals<T>[K]) => void
-}
-
-export type ServiceEmitter<T extends InterfaceDeclaration> = PropertyNotifiers<T> &
-    SignalEmitters<T>
+export type ServiceEmitter<T extends InterfaceDeclaration> = PropertyNotifiers<T> & Signals<T>
 
 export type ServiceImplementationFactory<
     T extends InterfaceDeclaration,
@@ -207,13 +205,10 @@ async function handleMethodCall(
     }
 }
 
-function createService(
+function createService<T extends InterfaceDeclaration>(
     self: GObject.Object | null,
-    interfaceInfo: Gio.DBusInterfaceInfo,
-    implementationFactory: ServiceImplementationFactory<
-        InterfaceDeclaration,
-        ServiceImplementation<InterfaceDeclaration>
-    >,
+    interfaceInfo: InterfaceInfo<T>,
+    implementationFactory: ServiceImplementationFactory<T, ServiceImplementation<T>>,
 ): ServiceContext {
     const exportedObject = new Gio.DBusExportedObject({ gInterfaceInfo: interfaceInfo })
 
@@ -270,7 +265,10 @@ export function createServiceClass<T extends InterfaceDeclaration>(
     gtypeName?: string,
 ): ServiceClass<T>
 
-export function createServiceClass(info: Gio.DBusInterfaceInfo, gtypeName?: string): any {
+export function createServiceClass(
+    info: InterfaceInfo<InterfaceDeclaration>,
+    gtypeName?: string,
+): any {
     return class DBusService extends GObject.Object {
         static readonly info = info
 
@@ -506,8 +504,8 @@ const exportedObjects = new Set<Gio.DBusExportedObject>()
  */
 export function exportObject<T extends InterfaceDeclaration>(
     interfaceInfo: InterfaceInfo<T>,
-    implementationFactory: (emitter: ServiceEmitter<T>) => ServiceImplementation<T>,
-    options?: Options,
+    implementationFactory: (emitter: ServiceEmitter<T>) => NoInfer<ServiceImplementation<T>>,
+    options?: Omit<Options, "name">,
 ): () => void {
     options?.cancellable?.set_error_if_cancelled()
 

@@ -7,9 +7,10 @@ export {
     method,
     property,
     signal,
+    type InterfaceMembers,
     type MethodDeclaration,
-    type PropertyDeclaration,
     type ReadOnlyPropertyDeclaration,
+    type ReadWritePropertyDeclaration,
     type SignalDeclaration,
     type WriteOnlyPropertyDeclaration,
 } from "./interface.js"
@@ -50,6 +51,7 @@ export {
     type DBusInterface,
     type InferEmitter,
     type InferImplementation,
+    type InferMembers,
 } from "./dbus.js"
 
 export const Variant = GLib.Variant

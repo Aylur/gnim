@@ -135,7 +135,7 @@ type Declarations = typeof ComExampleInterface.$declarations
 export function expectRemoteSignal<S extends Keyof<Signals<Declarations>>>(
     signal: S,
     timeoutMs = 2000,
-): Promise<Signals<Declarations>[S]> {
+): Promise<Parameters<Signals<Declarations>[S]>> {
     return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
             disconnect()

@@ -198,7 +198,7 @@ export type Methods<T extends InterfaceDeclaration> = {
         infer InArgs,
         infer OutArgs
     >
-        ? { in: InferParams<InArgs>; out: InferParams<OutArgs> }
+        ? (...args: InferParams<InArgs>) => InferParams<OutArgs>
         : never
 }
 
@@ -206,13 +206,18 @@ export type Signals<T extends InterfaceDeclaration> = {
     [K in keyof T as T[K] extends SignalDeclaration ? K : never]: T[K] extends SignalDeclaration<
         infer Args
     >
-        ? InferParams<Args>
+        ? (...params: InferParams<Args>) => void
         : never
 }
 
+export type InterfaceMembers<T extends InterfaceDeclaration> = ReadOnlyProperties<T> &
+    WritableProperties<T> &
+    Signals<T> &
+    Methods<T>
+
 export interface DBusGObject<T extends InterfaceDeclaration> extends GObject.Object {
     readonly $signals: GObject.Object.SignalSignatures & {
-        [K in keyof Signals<T> as KebabCase<K>]: (...params: Signals<T>[K]) => void
+        [K in keyof Signals<T> as KebabCase<K>]: Signals<T>[K]
     }
     readonly $readableProperties: {
         [K in keyof ReadableProperties<T> as KebabCase<K>]: ReadableProperties<T>[K]

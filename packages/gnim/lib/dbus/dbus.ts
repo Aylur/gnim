@@ -1,6 +1,10 @@
 import type Gio from "gi://Gio?version=2.0"
 import { createGTypeName } from "../util.js"
-import { createInterfaceInfo, type InterfaceDeclaration } from "./interface.js"
+import {
+    createInterfaceInfo,
+    type InterfaceDeclaration,
+    type InterfaceMembers,
+} from "./interface.js"
 import {
     createProxyClass,
     createProxyName,
@@ -62,6 +66,12 @@ export type InferEmitter<T> = T extends { $declarations: infer I }
 export type InferImplementation<T> = T extends { $declarations: infer I }
     ? I extends InterfaceDeclaration
         ? ServiceImplementation<I>
+        : never
+    : never
+
+export type InferMembers<T> = T extends { $declarations: infer I }
+    ? I extends InterfaceDeclaration
+        ? InterfaceMembers<I>
         : never
     : never
 

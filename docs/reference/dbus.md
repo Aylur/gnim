@@ -289,8 +289,8 @@ classes.
 ```ts
 import type { InferEmitter, InferImplementation } from "gnim/dbus"
 
-type MyImplementation = InferImplementation<typeof MyInterface>
-type MyEmitter = InferEmitter<typeof MyInterface>
+type MyImplementation = InferImplementation<typeof MyService>
+type MyEmitter = InferEmitter<typeof MyService>
 
 class Implementation implements MyImplementation {
   private emitter: MyEmitter
@@ -341,7 +341,6 @@ function exportObject<T>(
   implementation: (emitter: ServiceEmitter<T>) => ServiceImplementation<T>,
   options?: {
     bus?: Gio.DBusConnection // default: Gio.DBus.session
-    name?: string // default: the interface name
     objectPath?: string // default: the interface name as a path
     cancellable?: Gio.Cancellable // unexports the object
   },
@@ -352,7 +351,7 @@ The object can be unexported by calling the returned function or ba canceling
 the `cancellable`.
 
 ```ts
-const unexport = exportObject(MyInterface, (emitter) => ({
+const unexport = exportObject(myInterface, (emitter) => ({
   MyProperty: "initial value",
   MyMethod(str): [string] {
     emitter.MySignal(str)
@@ -461,7 +460,7 @@ interface CallOptions {
 Example:
 
 ```ts
-const [value] = await call(MyInterface, "MyMethod", ["hello"], {
+const [value] = await call(myInterface, "MyMethod", ["hello"], {
   name: "example.gnim.MyInterface",
   objectPath: "/example/gnim/MyInterface",
 })
@@ -486,7 +485,7 @@ function getPropertySync<T, P extends keyof ReadableProperties<T>>(
 ```
 
 ```ts
-const value = await getProperty(MyInterface, "MyProperty", {
+const value = await getProperty(myInterface, "MyProperty", {
   name: "example.gnim.MyInterface",
   objectPath: "/example/gnim/MyInterface",
 })
@@ -513,7 +512,7 @@ function setPropertySync<T, P extends keyof WritableProperties<T>>(
 ```
 
 ```ts
-await setProperty(MyInterface, "MyProperty", "new value", {
+await setProperty(myInterface, "MyProperty", "new value", {
   name: "example.gnim.MyInterface",
   objectPath: "/example/gnim/MyInterface",
 })
@@ -544,7 +543,7 @@ It returns a function that ends the subscription, which also happens when
 
 ```ts
 const unsubscribe = signalSubscribe(
-  MyInterface,
+  myInterface,
   "MySignal",
   (str) => {
     console.log(`MySignal emitted with argument: "${str}"`)
