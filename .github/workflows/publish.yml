@@ -8,11 +8,14 @@ on:
 concurrency: publish
 
 jobs:
+    lint:
+        uses: ./.github/workflows/lint.yml
+
     build:
         uses: ./.github/workflows/cli.yml
 
     publish:
-        needs: build
+        needs: [lint, build]
         runs-on: ubuntu-latest
         defaults:
             run:
@@ -55,3 +58,31 @@ jobs:
               run: |
                   pnpm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
                   pnpm -r publish --access public --no-git-checks
+
+    docs:
+        needs: lint
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                shell: nix develop --command bash -e {0}
+
+        env:
+            VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+            VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+            VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+
+            - name: Install Nix
+              uses: DeterminateSystems/determinate-nix-action@v3
+
+            - name: Pull Vercel project settings
+              run: pnpm dlx vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+            - name: Build
+              run: pnpm dlx vercel build --prod --token="$VERCEL_TOKEN"
+
+            - name: Deploy
+              run: pnpm dlx vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

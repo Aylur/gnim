@@ -1,4 +1,9 @@
 {
     "$schema": "https://openapi.vercel.sh/vercel.json",
-    "cleanUrls": true
+    "cleanUrls": true,
+    "git": {
+        "deploymentEnabled": {
+            "main": false
+        }
+    }
 }

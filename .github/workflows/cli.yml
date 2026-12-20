@@ -71,4 +71,3 @@ jobs:
                   name: ${{ matrix.os }}-${{ matrix.cpu }}
                   path: target/${{ matrix.target }}/release/gnim
                   if-no-files-found: error
-

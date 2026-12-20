@@ -2,8 +2,10 @@ name: Lint
 
 on:
     push:
-        branches:
-            - "**"
+        branches-ignore:
+            # runs as part of the publish workflow
+            - main
+    workflow_call:
 
 defaults:
     run:
