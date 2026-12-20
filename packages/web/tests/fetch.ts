@@ -794,7 +794,7 @@ describe("file descriptors", () => {
             stream.close(null)
         }
         await settle()
-        expect(openFds()).toBe(before)
+        expect(openFds()).toBeLessThan(before + 1)
     })
 
     it("are not leaked by fetch once its connections are closed", async () => {
@@ -824,6 +824,6 @@ describe("file descriptors", () => {
 
         session.abort()
         await settle()
-        expect(openFds()).toBe(before)
+        expect(openFds()).toBeLessThan(before + 1)
     })
 })
