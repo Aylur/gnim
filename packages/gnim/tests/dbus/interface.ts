@@ -1,10 +1,24 @@
 import Gio from "gi://Gio?version=2.0"
 import GObject from "gi://GObject?version=2.0"
+import {
+    createDBusInterface,
+    createInterfaceInfo,
+    method,
+    property,
+    signal,
+    signalSubscribe,
+} from "../../lib/dbus/index.js"
+import type { Signals } from "../../lib/dbus/interface.js"
 import type { Keyof } from "../../lib/util.js"
-import { createDBusInterface, method, property, signal } from "../../lib/dbus/index.js"
 
 const NAME = "com.example.Interface"
+
+export const EXPORTED_PATH = "/com/example/Interface/Exported"
 const TIMEOUT = 10_000
+
+const PropertiesInterface = createInterfaceInfo("org.freedesktop.DBus.Properties", {
+    PropertiesChanged: signal("s", "a{sv}", "as"),
+})
 
 export const ComExampleInterface = createDBusInterface(NAME, {
     /* properties */
@@ -113,5 +127,60 @@ export function waitForServiceToAppear(): Promise<void> {
             },
             null,
         )
+    })
+}
+
+type Declarations = typeof ComExampleInterface.$declarations
+
+export function expectRemoteSignal<S extends Keyof<Signals<Declarations>>>(
+    signal: S,
+    timeoutMs = 2000,
+): Promise<Signals<Declarations>[S]> {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            disconnect()
+            reject(Error(`timed out waiting for signal "${signal}"`))
+        }, timeoutMs)
+
+        const disconnect = signalSubscribe(
+            ComExampleInterface.Proxy.info,
+            signal,
+            (...args) => {
+                clearTimeout(timer)
+                disconnect()
+                resolve(args)
+            },
+            { objectPath: EXPORTED_PATH },
+        )
+    })
+}
+
+export function onPropertiesChanged(callback: (changed: Record<string, unknown>) => void) {
+    return signalSubscribe(
+        PropertiesInterface,
+        "PropertiesChanged",
+        (_iface, changed) => {
+            callback(
+                Object.fromEntries(
+                    Object.entries(changed).map(([name, value]) => [name, value.deepUnpack()]),
+                ),
+            )
+        },
+        { name: NAME, objectPath: EXPORTED_PATH },
+    )
+}
+
+export function expectPropertiesChanged(timeoutMs = 2000): Promise<Record<string, unknown>> {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            disconnect()
+            reject(Error("timed out waiting for PropertiesChanged"))
+        }, timeoutMs)
+
+        const disconnect = onPropertiesChanged((changed) => {
+            clearTimeout(timer)
+            disconnect()
+            resolve(changed)
+        })
     })
 }

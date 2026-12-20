@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, run } from "@gnim-js/assert"
+import Gio from "gi://Gio?version=2.0"
 import GLib from "gi://GLib?version=2.0"
+import system from "system"
 import { bind } from "../../lib/jsx/store.js"
-import type { InferEmitter, InferImplementation } from "../../lib/dbus/index.js"
-import { ComExampleInterface, INITIAL, sleep, UPDATED } from "./interface.js"
+import { exportObject, type InferEmitter, type InferImplementation } from "../../lib/dbus/index.js"
+import { ComExampleInterface, EXPORTED_PATH, INITIAL, sleep, UPDATED } from "./interface.js"
 
 const loop = GLib.MainLoop.new(null, false)
 type Emitter = InferEmitter<typeof ComExampleInterface>
@@ -108,9 +110,8 @@ class Implementation implements InferImplementation<typeof ComExampleInterface> 
     }
     Poke(value: string) {
         invoked.push("Poke")
-        // assignments on the service object behave like local assignments:
-        // data properties auto-emit PropertiesChanged
-        service.PropertyAuto = value
+        this.PropertyAuto = value
+        this.emitter.PropertyAuto()
     }
     Quit() {
         invoked.push("Quit")
@@ -119,11 +120,25 @@ class Implementation implements InferImplementation<typeof ComExampleInterface> 
     }
 }
 
+// exported before owning the name so that it is available once the client sees the name
+let exportedImplementation!: Implementation
+const unexport = exportObject(
+    ComExampleInterface.Service.info,
+    (em) => {
+        exportedImplementation = new Implementation(em)
+        return exportedImplementation
+    },
+    { objectPath: EXPORTED_PATH },
+)
+
 const service = await ComExampleInterface.serve({
     implementation: (em) => new Implementation(em),
 })
 
-afterAll(() => service.unexport())
+afterAll(() => {
+    service.unexport()
+    unexport()
+})
 
 describe("service object", () => {
     it("enforces access flags", () => {
@@ -234,6 +249,15 @@ describe("client phase", () => {
         expect(service.DictProp).toEqual(UPDATED.DictProp)
     })
 
+    it("the exported object received the state written by the client", () => {
+        expect(exportedImplementation.PropertyAuto).toBe(UPDATED.Poked)
+        expect(exportedImplementation.Property).toBe(UPDATED.Property)
+        expect(exportedImplementation.ReadOnlyProperty).toBe(UPDATED.ReadOnlyProperty)
+        expect(exportedImplementation.GetWriteOnly()).toEqual([UPDATED.WriteOnlyProperty])
+        expect(exportedImplementation.ArrayProp).toEqual(UPDATED.ArrayProp)
+        expect(exportedImplementation.DictProp).toEqual(UPDATED.DictProp)
+    })
+
     it("every method was invoked by the client", () => {
         for (const name of [
             "NoArgsNoReturn",
@@ -252,6 +276,62 @@ describe("client phase", () => {
         ]) {
             expect(invoked).toContain(name)
         }
+    })
+})
+
+describe("exportObject", () => {
+    const info = ComExampleInterface.Service.info
+    const createImplementation = (em: Emitter) => new Implementation(em)
+    const objectPath = "/com/example/Interface/Lifecycle"
+
+    it("throws when the cancellable is already cancelled", () => {
+        const cancellable = new Gio.Cancellable()
+        cancellable.cancel()
+        expect(() => exportObject(info, createImplementation, { objectPath, cancellable })).toThrow(
+            GLib.Error,
+        )
+    })
+
+    it("throws when the path is already exported", () => {
+        const unregister = exportObject(info, createImplementation, { objectPath })
+        expect(() => exportObject(info, createImplementation, { objectPath })).toThrow(GLib.Error)
+        unregister()
+    })
+
+    it("unregister unexports the object", () => {
+        const unregister = exportObject(info, createImplementation, { objectPath })
+        unregister()
+
+        let reexport = () => {}
+        expect(() => {
+            reexport = exportObject(info, createImplementation, { objectPath })
+        }).not.toThrow()
+        reexport()
+    })
+
+    it("cancelling the cancellable unexports the object", () => {
+        const cancellable = new Gio.Cancellable()
+        const unregister = exportObject(info, createImplementation, { objectPath, cancellable })
+        cancellable.cancel()
+
+        let reexport = () => {}
+        expect(() => {
+            reexport = exportObject(info, createImplementation, { objectPath })
+        }).not.toThrow()
+        reexport()
+        unregister()
+    })
+
+    it("stays exported when the returned function is not referenced", async () => {
+        const objectPath = "/com/example/Interface/Unreferenced"
+        exportObject(info, createImplementation, { objectPath })
+
+        for (let i = 0; i < 5; i++) {
+            system.gc()
+            await sleep(10)
+        }
+
+        expect(() => exportObject(info, createImplementation, { objectPath })).toThrow(GLib.Error)
     })
 })
 
