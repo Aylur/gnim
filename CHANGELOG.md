@@ -1,5 +1,11 @@
 # Changelog
 
+## gnim 2.2.0
+
+- Added `call`, `callSync`, `getProperty`, `getPropertySync`, `setProperty`,
+  `setPropertySync` and `signalSubscribe`, `exportObject` dbus functions
+- Fixed proxy properties missing from the cache resolving to a `GLib.Variant`
+
 ## gnim 2.1.2
 
 - Annotate module-level state as pure so bundlers can tree-shake it
