@@ -1,33 +1,48 @@
 import GLib from "gi://GLib?version=2.0"
 
+export type { Options } from "./dbus.js"
+
 export {
     createInterfaceInfo,
     method,
-    signal,
     property,
+    signal,
     type MethodDeclaration,
-    type SignalDeclaration,
     type PropertyDeclaration,
     type ReadOnlyPropertyDeclaration,
+    type SignalDeclaration,
     type WriteOnlyPropertyDeclaration,
 } from "./interface.js"
 
 export {
-    proxy,
     createProxyClass,
-    type ProxyProps,
-    type ProxyInstance,
+    proxy,
     type ProxyClass,
+    type ProxyInstance,
+    type ProxyProps,
 } from "./proxy.js"
 
 export {
-    serve,
+    call,
+    callSync,
+    getProperty,
+    getPropertySync,
+    setProperty,
+    setPropertySync,
+    signalSubscribe,
+    type CallOptions,
+    type SignalSubscribeOptions,
+} from "./proxy.js"
+
+export {
     createServiceClass,
+    exportObject,
+    serve,
     type ServeProps,
-    type ServiceInstance,
     type ServiceClass,
     type ServiceEmitter,
     type ServiceImplementation,
+    type ServiceInstance,
 } from "./service.js"
 
 export {

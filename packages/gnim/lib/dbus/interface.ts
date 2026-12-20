@@ -198,10 +198,7 @@ export type Methods<T extends InterfaceDeclaration> = {
         infer InArgs,
         infer OutArgs
     >
-        ? {
-              in: InferParams<InArgs>
-              out: OutArgs extends [] ? void : InferParams<OutArgs>
-          }
+        ? { in: InferParams<InArgs>; out: InferParams<OutArgs> }
         : never
 }
 

@@ -1,3 +1,4 @@
+import type Gio from "gi://Gio?version=2.0"
 import { createGTypeName } from "../util.js"
 import { createInterfaceInfo, type InterfaceDeclaration } from "./interface.js"
 import {
@@ -19,6 +20,27 @@ import {
     type ServiceInstance,
 } from "./service.js"
 
+export interface Options {
+    /**
+     * @default Gio.DBus.session
+     */
+    bus?: Gio.DBusConnection
+    /**
+     * Bus name to connect to.
+     * @default the interface name
+     */
+    name?: string
+    /**
+     * Path of the object.
+     * @default the interface name as a path
+     */
+    objectPath?: string
+    /**
+     * Cancels the operation, ends the subscription, unexports objects.
+     */
+    cancellable?: Gio.Cancellable | null
+}
+
 export interface DBusInterface<T extends InterfaceDeclaration> {
     /** Similarly to GObject annotations, this does not exist at runtime */
     readonly $declarations: T
@@ -31,10 +53,17 @@ export interface DBusInterface<T extends InterfaceDeclaration> {
     ): Promise<ServiceInstance<NoInfer<T>, NoInfer<S>>>
 }
 
-export type InferEmitter<T> = T extends DBusInterface<infer I> ? ServiceEmitter<I> : never
+export type InferEmitter<T> = T extends { $declarations: infer I }
+    ? I extends InterfaceDeclaration
+        ? ServiceEmitter<I>
+        : never
+    : never
 
-export type InferImplementation<T> =
-    T extends DBusInterface<infer I> ? ServiceImplementation<I> : never
+export type InferImplementation<T> = T extends { $declarations: infer I }
+    ? I extends InterfaceDeclaration
+        ? ServiceImplementation<I>
+        : never
+    : never
 
 export function createDBusInterface<T extends InterfaceDeclaration>(
     name: string,

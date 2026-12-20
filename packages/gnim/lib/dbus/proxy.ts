@@ -3,22 +3,23 @@ import GLib from "gi://GLib?version=2.0"
 import GObject from "gi://GObject?version=2.0"
 import { pspecFromGType } from "../gobject/gtype.js"
 import { createGTypeName, isError, kebabcase, pascalcase } from "../util.js"
+import type { Options } from "./dbus.js"
 import {
     inferGType,
     type DBusGObject,
     type InterfaceDeclaration,
     type InterfaceInfo,
     type Methods,
+    type ReadableProperties,
     type ReadOnlyProperties,
+    type Signals,
     type WritableProperties,
 } from "./interface.js"
 
 export const createProxyName = (s: string) => pascalcase(s.replaceAll(".", "_")) + "Proxy"
 
 type ProxyMethods<T extends InterfaceDeclaration> = {
-    [K in keyof Methods<T>]: (
-        ...args: Methods<T>[K]["in"]
-    ) => Promise<Methods<T>[K]["out"] extends void ? [] : Methods<T>[K]["out"]>
+    [K in keyof Methods<T>]: (...args: Methods<T>[K]["in"]) => Promise<Methods<T>[K]["out"]>
 }
 
 export type ProxyInstance<T extends InterfaceDeclaration> = DBusGObject<T> &
@@ -29,21 +30,7 @@ export type ProxyInstance<T extends InterfaceDeclaration> = DBusGObject<T> &
         initAsync(ioPriority?: number, cancellable?: Gio.Cancellable | null): Promise<boolean>
     }
 
-export interface ProxyProps {
-    /**
-     * @default Gio.DBus.session
-     */
-    bus?: Gio.DBusConnection
-    /**
-     * Bus name to connect to.
-     * @default the interface name
-     */
-    name?: string
-    /**
-     * Path of the object to proxy.
-     * @default the interface name as a path
-     */
-    objectPath?: string
+export interface ProxyProps extends Omit<Options, "cancellable"> {
     /**
      * @default Gio.DBusProxyFlags.NONE
      */
@@ -197,7 +184,8 @@ export function createProxyClass(info: Gio.DBusInterfaceInfo, gtypeName?: string
                 null,
             )
 
-            const [result] = property.deepUnpack()
+            const [variant] = property.deepUnpack()
+            const result = variant.deepUnpack()
             this.#propertyCache.set(name, result)
 
             return result
@@ -304,4 +292,310 @@ export async function proxy<T extends InterfaceDeclaration>(
     const proxy = new proxyClass(props)
     await proxy.initAsync()
     return proxy
+}
+
+export interface CallOptions extends Options {
+    /**
+     * @default Gio.DBusCallFlags.NONE
+     */
+    flags?: Gio.DBusCallFlags
+    /**
+     * Timeout of the call in milliseconds, `-1` for the default timeout.
+     * @default -1
+     */
+    timeout?: number
+}
+
+/**
+ * Invokes `methodName` on a remote object.
+ * @see {@link Gio.DBusConnection.prototype.call}
+ */
+export async function call<T extends InterfaceDeclaration, M extends keyof Methods<T>>(
+    interfaceInfo: InterfaceInfo<T>,
+    methodName: M,
+    parameters: Methods<T>[M]["in"],
+    options?: CallOptions,
+): Promise<Methods<T>[M]["out"]> {
+    return new Promise((resolve, reject) => {
+        const name = methodName as string
+        const method = interfaceInfo?.lookup_method(name)
+        if (!method) throw Error(`cannot invoke unknown method "${name}"`)
+        const signature = `(${method.in_args.map((a) => a.signature).join("")})`
+        const replySignature = `(${method.out_args.map((a) => a.signature).join("")})`
+        const connection = options?.bus ?? Gio.DBus.session
+
+        connection.call(
+            options?.name ?? interfaceInfo.name,
+            options?.objectPath ?? "/" + interfaceInfo.name.split(".").join("/"),
+            interfaceInfo.name,
+            methodName as string,
+            new GLib.Variant(signature, parameters),
+            new GLib.VariantType(replySignature),
+            options?.flags ?? Gio.DBusCallFlags.NONE,
+            options?.timeout ?? -1,
+            options?.cancellable ?? null,
+            (_, res) => {
+                try {
+                    resolve(connection.call_finish(res).deepUnpack() as Methods<T>[M]["out"])
+                } catch (error) {
+                    reject(error)
+                }
+            },
+        )
+    })
+}
+
+/**
+ * Invokes `methodName` on a remote object.
+ * @see {@link Gio.DBusConnection.prototype.call_sync}
+ */
+export function callSync<T extends InterfaceDeclaration, M extends keyof Methods<T>>(
+    interfaceInfo: InterfaceInfo<T>,
+    methodName: M,
+    parameters: Methods<T>[M]["in"],
+    options?: CallOptions,
+): Methods<T>[M]["out"] {
+    const name = methodName as string
+    const method = interfaceInfo?.lookup_method(name)
+    if (!method) throw Error(`cannot invoke unknown method "${name}"`)
+    const signature = `(${method.in_args.map((a) => a.signature).join("")})`
+    const replySignature = `(${method.out_args.map((a) => a.signature).join("")})`
+    const connection = options?.bus ?? Gio.DBus.session
+
+    const result = connection.call_sync(
+        options?.name ?? interfaceInfo.name,
+        options?.objectPath ?? "/" + interfaceInfo.name.split(".").join("/"),
+        interfaceInfo.name,
+        methodName as string,
+        new GLib.Variant(signature, parameters),
+        new GLib.VariantType(replySignature),
+        options?.flags ?? Gio.DBusCallFlags.NONE,
+        options?.timeout ?? -1,
+        options?.cancellable ?? null,
+    )
+
+    return result.deepUnpack() as Methods<T>[M]["out"]
+}
+
+/**
+ * Fetches the value of `propertyName` from a remote object.
+ */
+export async function getProperty<
+    T extends InterfaceDeclaration,
+    P extends keyof ReadableProperties<T>,
+>(
+    interfaceInfo: InterfaceInfo<T>,
+    propertyName: P,
+    options?: CallOptions,
+): Promise<ReadableProperties<T>[P]> {
+    const name = propertyName as string
+    const prop = interfaceInfo.lookup_property(name)
+    if (!prop) throw Error(`cannot get unknown property "${name}"`)
+
+    const { READABLE } = Gio.DBusPropertyInfoFlags
+    if ((prop.flags & READABLE) !== READABLE) {
+        throw Error(`property "${name}" is not readable`)
+    }
+
+    return new Promise((resolve, reject) => {
+        const connection = options?.bus ?? Gio.DBus.session
+        connection.call(
+            options?.name ?? interfaceInfo.name,
+            options?.objectPath ?? "/" + interfaceInfo.name.split(".").join("/"),
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            new GLib.Variant("(ss)", [interfaceInfo.name, name]),
+            new GLib.VariantType("(v)"),
+            options?.flags ?? Gio.DBusCallFlags.NONE,
+            options?.timeout ?? -1,
+            options?.cancellable ?? null,
+            (_, res) => {
+                try {
+                    const [value] = connection.call_finish(res).deepUnpack() as [GLib.Variant<"v">]
+                    resolve(value.deepUnpack() as ReadableProperties<T>[P])
+                } catch (error) {
+                    reject(error)
+                }
+            },
+        )
+    })
+}
+
+/**
+ * Synchronous version of {@link getProperty}.
+ */
+export function getPropertySync<
+    T extends InterfaceDeclaration,
+    P extends keyof ReadableProperties<T>,
+>(
+    interfaceInfo: InterfaceInfo<T>,
+    propertyName: P,
+    options?: CallOptions,
+): ReadableProperties<T>[P] {
+    const name = propertyName as string
+    const prop = interfaceInfo.lookup_property(name)
+    if (!prop) throw Error(`cannot get unknown property "${name}"`)
+
+    const { READABLE } = Gio.DBusPropertyInfoFlags
+    if ((prop.flags & READABLE) !== READABLE) {
+        throw Error(`property "${name}" is not readable`)
+    }
+
+    const connection = options?.bus ?? Gio.DBus.session
+    const result: GLib.Variant<"(v)"> = connection.call_sync(
+        options?.name ?? interfaceInfo.name,
+        options?.objectPath ?? "/" + interfaceInfo.name.split(".").join("/"),
+        "org.freedesktop.DBus.Properties",
+        "Get",
+        new GLib.Variant("(ss)", [interfaceInfo.name, name]),
+        new GLib.VariantType("(v)"),
+        options?.flags ?? Gio.DBusCallFlags.NONE,
+        options?.timeout ?? -1,
+        options?.cancellable ?? null,
+    )
+
+    const [value] = result.deepUnpack()
+    return value.deepUnpack() as ReadableProperties<T>[P]
+}
+
+/**
+ * Sets the value of `propertyName` on a remote object.
+ */
+export async function setProperty<
+    T extends InterfaceDeclaration,
+    P extends keyof WritableProperties<T>,
+>(
+    interfaceInfo: InterfaceInfo<T>,
+    propertyName: P,
+    value: WritableProperties<T>[P],
+    options?: CallOptions,
+): Promise<void> {
+    const name = propertyName as string
+    const prop = interfaceInfo.lookup_property(name)
+    if (!prop) throw Error(`cannot set unknown property "${name}"`)
+
+    const { WRITABLE } = Gio.DBusPropertyInfoFlags
+    if ((prop.flags & WRITABLE) !== WRITABLE) {
+        throw Error(`property "${name}" is not writable`)
+    }
+
+    const connection = options?.bus ?? Gio.DBus.session
+    const variant = new GLib.Variant(prop.signature, value)
+
+    return new Promise((resolve, reject) => {
+        connection.call(
+            options?.name ?? interfaceInfo.name,
+            options?.objectPath ?? "/" + interfaceInfo.name.split(".").join("/"),
+            "org.freedesktop.DBus.Properties",
+            "Set",
+            new GLib.Variant("(ssv)", [interfaceInfo.name, name, variant]),
+            null,
+            options?.flags ?? Gio.DBusCallFlags.NONE,
+            options?.timeout ?? -1,
+            options?.cancellable ?? null,
+            (_, res) => {
+                try {
+                    connection.call_finish(res)
+                    resolve()
+                } catch (error) {
+                    reject(error)
+                }
+            },
+        )
+    })
+}
+
+/**
+ * Synchronous version of {@link setProperty}.
+ */
+export function setPropertySync<
+    T extends InterfaceDeclaration,
+    P extends keyof WritableProperties<T>,
+>(
+    interfaceInfo: InterfaceInfo<T>,
+    propertyName: P,
+    value: WritableProperties<T>[P],
+    options?: CallOptions,
+): void {
+    const name = propertyName as string
+    const prop = interfaceInfo.lookup_property(name)
+    if (!prop) throw Error(`cannot set unknown property "${name}"`)
+
+    const { WRITABLE } = Gio.DBusPropertyInfoFlags
+    if ((prop.flags & WRITABLE) !== WRITABLE) {
+        throw Error(`property "${name}" is not writable`)
+    }
+
+    const connection = options?.bus ?? Gio.DBus.session
+    const variant = new GLib.Variant(prop.signature, value)
+
+    connection.call_sync(
+        options?.name ?? interfaceInfo.name,
+        options?.objectPath ?? "/" + interfaceInfo.name.split(".").join("/"),
+        "org.freedesktop.DBus.Properties",
+        "Set",
+        new GLib.Variant("(ssv)", [interfaceInfo.name, name, variant]),
+        null,
+        options?.flags ?? Gio.DBusCallFlags.NONE,
+        options?.timeout ?? -1,
+        options?.cancellable ?? null,
+    )
+}
+
+export interface SignalSubscribeOptions extends Options {
+    /**
+     * Only match signals whose first argument is this string.
+     */
+    arg0?: string
+    /**
+     * @default Gio.DBusSignalFlags.NONE
+     */
+    flags?: Gio.DBusSignalFlags
+}
+
+/**
+ * Subscribes to `signalName` of a remote object.
+ * The subscription ends when the returned function is called or `cancellable` is cancelled.
+ */
+export function signalSubscribe<T extends InterfaceDeclaration, S extends keyof Signals<T>>(
+    interfaceInfo: InterfaceInfo<T>,
+    signalName: S,
+    callback: (...parameters: Signals<T>[S]) => void,
+    options?: SignalSubscribeOptions,
+): () => void {
+    const name = signalName as string
+    if (!interfaceInfo.lookup_signal(name))
+        throw Error(`cannot subscribe to unknown signal "${name}"`)
+
+    options?.cancellable?.set_error_if_cancelled()
+
+    const connection = options?.bus ?? Gio.DBus.session
+
+    const id = connection.signal_subscribe(
+        options?.name ?? interfaceInfo.name,
+        interfaceInfo.name,
+        name,
+        options?.objectPath ?? "/" + interfaceInfo.name.split(".").join("/"),
+        options?.arg0 ?? null,
+        options?.flags ?? Gio.DBusSignalFlags.NONE,
+        (_connection, _sender, _path, _iface, _signal, parameters) => {
+            callback(...(parameters.deepUnpack() as Signals<T>[S]))
+        },
+    )
+
+    let subscribed = true
+
+    function unsubscribe() {
+        if (subscribed) {
+            subscribed = false
+            connection.signal_unsubscribe(id)
+        }
+    }
+
+    const cancelId = options?.cancellable?.connect(unsubscribe)
+
+    return function disconnect() {
+        if (cancelId) options!.cancellable!.disconnect(cancelId)
+        unsubscribe()
+    }
 }
