@@ -28,24 +28,22 @@ therefore takes the triple of name, object path and interface name.
 
 ## Example usage
 
-Declare an interface
-
 ```ts
 import { createDBusInterface, property, method, signal } from "gnim/dbus"
 
-const MyInterface = createDBusInterface("example.gjs.MyInterface", {
+const MyInterface = createDBusInterface("example.gnim.MyInterface", {
   MyProperty: property("s"),
   MyMethod: method(["s"], ["s"]),
   MySignal: signal("s"),
 })
 ```
 
-Use it as a service
+Use it as a service:
 
 ```ts
 const service = await MyInterface.serve({
-  name: "example.gjs.MyInterface",
-  objectPath: "/example/gjs/MyInterface",
+  name: "example.gnim.MyInterface",
+  objectPath: "/example/gnim/MyInterface",
   implementation: (emitter) => ({
     MyProperty: "initial value",
     MyMethod(str): [string] {
@@ -64,12 +62,12 @@ service.connect("notify::my-property", () => {
 })
 ```
 
-Use it as a proxy
+Use it as a proxy:
 
 ```ts
 const proxy = await MyInterface.proxy({
-  name: "example.gjs.MyInterface",
-  objectPath: "/example/gjs/MyInterface",
+  name: "example.gnim.MyInterface",
+  objectPath: "/example/gnim/MyInterface",
 })
 
 proxy.connect("my-signal", (_, str: string) => {
@@ -108,130 +106,48 @@ kebab-cased names.
 > })
 > ```
 
-## Synchronous instantiation
+## `createInterfaceInfo`
 
-You can instead use the `new` operator, export services and init proxies.
-
-```ts
-const service = new MyInterface.Service((emitter) => ({
-  // impl
-}))
-
-service.export(Gio.DBus.session, "/example/gjs/MyInterface")
-```
-
-> [!NOTE]
->
-> To own a name other than the application ID of the main `Gio.Application`
-> instance, you can use
-> [`Gio.bus_own_name`](https://docs.gtk.org/gio/func.bus_own_name.html).
+Declares a DBus interface. The result is a
+[`Gio.DBusInterfaceInfo`](https://docs.gtk.org/gio/struct.DBusInterfaceInfo.html)
+which also carries the types of the declaration, from which services, proxies
+and the rest of the functions infer their types.
 
 ```ts
-const proxy = new MyInterface.Proxy({
-  name: "example.gjs.MyInterface",
-  objectPath: "/example/gjs/MyInterface",
-})
-
-proxy.init() // blocks IO
-print(proxy.MyProperty)
-
-// non blocking
-proxy.initAsync().then(() => {
-  print(proxy.MyProperty)
-})
-```
-
-> [!NOTE]
->
-> The `proxy` function on `MyInterface` is just a wrapper over asynchronous
-> initialization.
-
-## `createDBusInterface`
-
-Declares a DBus interface from which both services and proxies can be created.
-
-```ts
-function createDBusInterface<T extends InterfaceDeclaration>(
+function createInterfaceInfo<T>(
   name: string,
   interfaceDeclaration: T,
-): DBusInterface<T>
-
-interface DBusInterface<T extends InterfaceDeclaration> {
-  Proxy: ProxyClass<T>
-  Service: ServiceClass<T>
-  serve(props: ServeProps<T>): Promise<ServiceInstance<T>>
-  proxy(props: ProxyProps): Promise<ProxyInstance<T>>
-}
+): InterfaceInfo<T>
 ```
 
-::: details Primitives it is composed of
+DBus uses [GVariant type strings](/article/gvariant) to declare the types of
+properties, method shapes and signal arguments.
 
-If you only need the proxy part or the service part, you can use the underlying
-primitives instead.
+### `property`
 
-```ts
-import { createInterfaceInfo, method, signal } from "gnim/dbus"
-
-const ExampleServiceInterface = createInterfaceInfo("example.Service", {
-  Method: method(),
-  Signal: signal(),
-})
-```
-
-Services only:
+Declares a DBus property.
 
 ```ts
-import { createServiceClass, serve } from "gnim/dbus"
-
-const ExampleService = createServiceClass(ExampleServiceInterface)
-
-const exampleService = await serve(ExampleService, {
-  implementation: (emitter) => ({
-    Method: () => emitter.Signal(),
-  }),
-})
-```
-
-Proxies only:
-
-```ts
-import { createProxyClass, proxy } from "gnim/dbus"
-
-const ExampleProxy = createProxyClass(ExampleServiceInterface)
-
-const exampleProxy = await proxy(ExampleProxy, {
-  name: "example.Service",
-  objectPath: "/example/Service",
-})
-```
-
-:::
-
-## `property`
-
-Declares a DBus property with a [variant type string](/article/gvariant).
-
-```ts
-function property(type: string, access?: "r" | "w" | "rw")
+function property(type: string, access?: "r" | "w" | "rw"): PropertyDeclaration
 ```
 
 Properties are read-write by default. Pass `"r"` to declare a read-only or `"w"`
 to declare a write-only property, which is reflected in the types of the service
 implementation and the proxy.
 
-## `method`
+### `method`
 
 Declares a DBus method.
 
 ```ts
 type Arg = string | { name: string; type: string }
 
-function method(...inArgs: Arg[])
-function method(inArgs: Arg[], outArgs: Arg[])
+function method(...inArgs: Arg[]): MethodDeclaration
+function method(inArgs: Arg[], outArgs: Arg[]): MethodDeclaration
 ```
 
 Return values are declared as a list of out arguments, which implementations
-return and proxies resolve as a tuple.
+return and callers receive as a tuple.
 
 > [!NOTE]
 >
@@ -243,78 +159,103 @@ return and proxies resolve as a tuple.
 > method([{ name: "str", type: "s" }], ["s"])
 > ```
 
-## `signal`
+### `signal`
 
 Declares a DBus signal.
 
 ```ts
 type Arg = string | { name: string; type: string }
 
-function signal(...args: Arg[])
+function signal(...args: Arg[]): SignalDeclaration
 ```
 
 Unlike GObject signals, DBus signals do not have return types.
 
 ## Services
 
-### `serve`
+### `createServiceClass`
 
-Instantiates an instance of service with the given implementation and attempts
-to own `name` and export it at `objectPath` on `busType`.
+Creates a `GObject.Object` subclass that registers the properties and signals of
+the interface.
 
 ```ts
-interface DBusInterface<T extends InterfaceDeclaration> {
-  serve(props: {
-    busType?: Gio.BusType // default: Gio.BusType.SESSION
-    name?: string // default: the interface name
-    objectPath?: string // default: the interface name as a path
-    flags?: Gio.BusNameOwnerFlags // default: Gio.BusNameOwnerFlags.NONE
-    cancellable?: Gio.Cancellable
-    implementation: (emitter: ServiceEmitter<T>) => ServiceImplementation<T>
-  }): Promise<ServiceInstance<T>>
-}
+function createServiceClass<T>(
+  info: InterfaceInfo<T>,
+  gtypeName?: string, // default: derived from the interface name
+): ServiceClass<T>
+```
+
+Instantiate it with an implementation and export it on a connection.
+
+```ts
+const myInterface = createInterfaceInfo(NAME, {/* declarations */})
+
+const MyService = createServiceClass(myInterface)
+
+const service = new MyService((emitter) => ({
+  // implementation
+}))
+
+service.export(Gio.DBus.session, "/example/gnim/MyInterface")
 ```
 
 > [!NOTE]
 >
-> It is mostly a wrapper over
+> To own a name other than the application ID of the main `Gio.Application`
+> instance, you can use [`serve`](#serve) or
 > [`Gio.bus_own_name`](https://docs.gtk.org/gio/func.bus_own_name.html).
+
+### `serve`
+
+Instantiates `serviceClass` with the given implementation and attempts to own
+`name` and export it at `objectPath` on `busType`. It rejects if the name is
+owned by another process.
+
+```ts
+function serve<T extends InterfaceDeclaration>(
+  serviceClass: ServiceClass<T>,
+  props: {
+    busType?: Gio.BusType // default: Gio.BusType.SESSION
+    name?: string // default: the interface name
+    objectPath?: string // default: the interface name as a path
+    flags?: Gio.BusNameOwnerFlags // default: Gio.BusNameOwnerFlags.NONE
+    cancellable?: Gio.Cancellable // unexports the service
+    implementation: (emitter: ServiceEmitter<T>) => ServiceImplementation<T>
+  },
+): Promise<ServiceInstance<T>>
+```
 
 ### Implementing properties
 
 Read-write properties can be implemented either as plain data properties or as
 getter/setter pairs. Changes to data properties are detected automatically,
-while getters/setters have to notify through the `emitter`. Read-only properties
-are implemented with a getter and write-only properties with a setter.
+while getters/setters have to notify through `emitter`. Read-only properties are
+implemented with a getter and write-only properties with a setter.
 
 ```ts
-const service = await MyInterface.serve({
-  implementation: (emitter) => ({
-    // data property: assignments automatically emit
-    // PropertiesChanged and notify:: when the value changes
-    MyProperty: "initial value",
+const service = new MyService((emitter) => ({
+  // data property: assignments automatically emit
+  // PropertiesChanged and notify:: when the value changes
+  MyProperty: "initial value",
 
-    // getter/setter property: has to emit manually
-    get MyOtherProperty() {
-      return internalValue
-    },
-    set MyOtherProperty(value: string) {
-      internalValue = value
-      emitter.MyOtherProperty()
-      emitter.ReadOnlyProperty()
-    },
+  // getter/setter property: has to emit manually
+  get MyOtherProperty() {
+    return internalValue
+  },
+  set MyOtherProperty(value: string) {
+    internalValue = value
+    emitter.MyOtherProperty()
+    emitter.ReadOnlyProperty()
+  },
 
-    // read-only property
-    get ReadOnlyProperty() {
-      return this.MyOtherProperty + "ReadOnly"
-    },
+  get ReadOnlyProperty() {
+    return this.MyOtherProperty + "ReadOnly"
+  },
 
-    // write-only property
-    set WriteOnlyProperty(value: number) {
-      writeOnlyValue = value
-    },
-  }),
-})
+  set WriteOnlyProperty(value: number) {
+    writeOnlyValue = value
+  },
+}))
 ```
 
 ### Implementing methods
@@ -324,37 +265,37 @@ a tuple, either synchronously or as a `Promise`. Methods with no out arguments
 return nothing.
 
 ```ts
-const service = await MyInterface.serve({
-  implementation: (emitter) => ({
-    MySyncMethod(str): [string] {
-      return [str]
-    },
-    async MyAsyncMethod(str): Promise<[string]> {
-      await somethingAsync()
-      return [str]
-    },
-  }),
-})
+const service = new MyService((emitter) => ({
+  MySyncMethod(str): [string] {
+    return [str]
+  },
+  async MyAsyncMethod(str): Promise<[string]> {
+    await somethingAsync()
+    return [str]
+  },
+}))
 ```
 
-Thrown errors are returned to the caller as DBus errors.
+Thrown errors are returned to the caller as DBus errors. Errors with a dotted
+`name`, such as `com.example.Error.Failed`, are returned with that DBus error
+name.
 
 ### Implementation classes
 
-`InferImplementation` and `InferEmitter` extract the implementation and emitter
+`ServiceImplementation` and `ServiceEmitter` are the implementation and emitter
 types of a declared interface, which is useful for implementing services as
 classes.
 
 ```ts
 import type { InferEmitter, InferImplementation } from "gnim/dbus"
 
-type Emitter = InferEmitter<typeof MyInterface>
-type Impl = InferImplementation<typeof MyInterface>
+type MyImplementation = InferImplementation<typeof MyInterface>
+type MyEmitter = InferEmitter<typeof MyInterface>
 
-class Implementation implements Impl {
-  private emitter: Emitter
+class Implementation implements MyImplementation {
+  private emitter: MyEmitter
 
-  constructor(emitter: Emitter) {
+  constructor(emitter: MyEmitter) {
     this.emitter = emitter
   }
 
@@ -366,19 +307,17 @@ class Implementation implements Impl {
   }
 }
 
-const service = await MyInterface.serve({
-  implementation: (emitter) => new Implementation(emitter),
-})
+const service = new MyService((emitter) => new Implementation(emitter))
 ```
 
 ### The service object
 
-It is an instance of `GObject.Object` exposing the interface.
+The class returned by `createServiceClass` is an instance of `GObject.Object`
+exposing the interface.
 
 - Its properties read and write through the implementation and enforce access
-  flags: reading a write-only or assigning a read-only property throws.
-  Assigning a data property automatically emits `PropertiesChanged` and
-  `notify::` just like a remote write does.
+  flags. Assigning a data property automatically emits `PropertiesChanged` and
+  `notify::`.
 - Its methods invoke the implementation directly.
 - DBus signals and property changes are also emitted as GObject signals, which
   can be connected to with their kebab-cased names, such as `my-signal` or
@@ -392,31 +331,89 @@ class ServiceInstance extends GObject.Object {
 }
 ```
 
-Serving stops with `unexport`, which also releases the owned name when the
-`serve` function was used to instantiate the service.
+### `exportObject`
+
+Exports an implementation at `objectPath` on `bus` directly.
+
+```ts
+function exportObject<T>(
+  interfaceInfo: InterfaceInfo<T>,
+  implementation: (emitter: ServiceEmitter<T>) => ServiceImplementation<T>,
+  options?: {
+    bus?: Gio.DBusConnection // default: Gio.DBus.session
+    name?: string // default: the interface name
+    objectPath?: string // default: the interface name as a path
+    cancellable?: Gio.Cancellable // unexports the object
+  },
+): () => void
+```
+
+The object can be unexported by calling the returned function or ba canceling
+the `cancellable`.
+
+```ts
+const unexport = exportObject(MyInterface, (emitter) => ({
+  MyProperty: "initial value",
+  MyMethod(str): [string] {
+    emitter.MySignal(str)
+    return [str]
+  },
+}))
+```
+
+Since no GObject is created, property changes and signals are only emitted on
+DBus. Unlike with [the service object](#the-service-object), assigning a data
+property of the implementation directly does not emit `PropertiesChanged`, it
+has to be notified through the `emitter`.
 
 ## Proxies
 
-### `proxy`
+### `createProxyClass`
 
-Attempts to proxy `name`'s object at `objectPath` on the `bus` connection.
+Creates a proxy class for `info`. Instances are `GObject.Object`s.
 
 ```ts
-interface DBusInterface<T extends InterfaceDeclaration> {
-  proxy(props?: {
+function createProxyClass<T>(
+  info: InterfaceInfo<T>,
+  gtypeName?: string, // default: derived from the interface name
+): ProxyClass<T>
+```
+
+Instead of using [`proxy`](#proxy), the class can also be instantiated with the
+`new` operator and initialized manually.
+
+```ts
+const myProxy = new MyProxy({
+  name: "example.gnim.MyInterface",
+  objectPath: "/example/gnim/MyInterface",
+})
+
+myProxy.init() // blocks IO
+print(myProxy.MyProperty)
+
+// non blocking
+myProxy.initAsync().then(() => {
+  print(myProxy.MyProperty)
+})
+```
+
+### `proxy`
+
+Instantiates `proxyClass` and asynchronously initializes it, which attempts to
+proxy `name`'s object at `objectPath` on the `bus` connection.
+
+```ts
+function proxy<T>(
+  proxyClass: ProxyClass<T>,
+  props?: {
     bus?: Gio.DBusConnection // default: Gio.DBus.session
     name?: string // default: the interface name
     objectPath?: string // default: the interface name as a path
     flags?: Gio.DBusProxyFlags // default: Gio.DBusProxyFlags.NONE
     timeout?: number // default: 10_000
-  }): Promise<ProxyInstance<T>>
-}
+  },
+): Promise<ProxyInstance<T>>
 ```
-
-> [!NOTE]
->
-> It is a wrapper over the `initAsync` method of the Proxy class produced by
-> [`createDBusInterface`](#createdbusinterface).
 
 ### The proxy object
 
@@ -431,3 +428,152 @@ interface DBusInterface<T extends InterfaceDeclaration> {
 - DBus signals and property changes are emitted as GObject signals, which can be
   connected to with their kebab-cased names, such as `my-signal` or
   `notify::my-property`.
+
+### `call`
+
+Invokes a method of a remote object without creating a proxy object.
+
+```ts
+function call<T, M extends keyof Methods<T>>(
+  interfaceInfo: InterfaceInfo<T>,
+  methodName: M,
+  parameters: Parameters<Methods<T>[M]>,
+  options?: CallOptions,
+): Promise<ReturnType<Methods<T>[M]>>
+
+function callSync<T, M extends keyof Methods<T>>(
+  interfaceInfo: InterfaceInfo<T>,
+  methodName: M,
+  parameters: Parameters<Methods<T>[M]>,
+  options?: CallOptions,
+): ReturnType<Methods<T>[M]>
+
+interface CallOptions {
+  bus?: Gio.DBusConnection // default: Gio.DBus.session
+  name?: string // default: the interface name
+  objectPath?: string // default: the interface name as a path
+  cancellable?: Gio.Cancellable
+  flags?: Gio.DBusCallFlags // default: Gio.DBusCallFlags.NONE
+  timeout?: number // default: -1
+}
+```
+
+Example:
+
+```ts
+const [value] = await call(MyInterface, "MyMethod", ["hello"], {
+  name: "example.gnim.MyInterface",
+  objectPath: "/example/gnim/MyInterface",
+})
+```
+
+### `getProperty`
+
+Fetches the value of a property of a remote object without creating a proxy.
+
+```ts
+function getProperty<T, P extends keyof ReadableProperties<T>>(
+  interfaceInfo: InterfaceInfo<T>,
+  propertyName: P,
+  options?: CallOptions,
+): Promise<ReadableProperties<T>[P]>
+
+function getPropertySync<T, P extends keyof ReadableProperties<T>>(
+  interfaceInfo: InterfaceInfo<T>,
+  propertyName: P,
+  options?: CallOptions,
+): ReadableProperties<T>[P]
+```
+
+```ts
+const value = await getProperty(MyInterface, "MyProperty", {
+  name: "example.gnim.MyInterface",
+  objectPath: "/example/gnim/MyInterface",
+})
+```
+
+### `setProperty`
+
+Sets the value of a property of a remote object without creating a proxy.
+
+```ts
+function setProperty<T, P extends keyof WritableProperties<T>>(
+  interfaceInfo: InterfaceInfo<T>,
+  propertyName: P,
+  value: WritableProperties<T>[P],
+  options?: CallOptions,
+): Promise<void>
+
+function setPropertySync<T, P extends keyof WritableProperties<T>>(
+  interfaceInfo: InterfaceInfo<T>,
+  propertyName: P,
+  value: WritableProperties<T>[P],
+  options?: CallOptions,
+): void
+```
+
+```ts
+await setProperty(MyInterface, "MyProperty", "new value", {
+  name: "example.gnim.MyInterface",
+  objectPath: "/example/gnim/MyInterface",
+})
+```
+
+### `signalSubscribe`
+
+Subscribes to a signal of a remote object without creating a proxy.
+
+```ts
+function signalSubscribe<T, S extends keyof Signals<T>>(
+  interfaceInfo: InterfaceInfo<T>,
+  signalName: S,
+  callback: (...args: Parameters<Signals<T>[S]>) => void,
+  options?: {
+    bus?: Gio.DBusConnection // default: Gio.DBus.session
+    name?: string // default: the interface name
+    objectPath?: string // default: the interface name as a path
+    cancellable?: Gio.Cancellable
+    arg0?: string // only match signals whose first argument is arg0
+    flags?: Gio.DBusSignalFlags // default: Gio.DBusSignalFlags.NONE
+  },
+): () => void
+```
+
+It returns a function that ends the subscription, which also happens when
+`cancellable` is cancelled.
+
+```ts
+const unsubscribe = signalSubscribe(
+  MyInterface,
+  "MySignal",
+  (str) => {
+    console.log(`MySignal emitted with argument: "${str}"`)
+  },
+  {
+    name: "example.gnim.MyInterface",
+    objectPath: "/example/gnim/MyInterface",
+  },
+)
+```
+
+## `createDBusInterface`
+
+Declares a DBus interface and creates both its service and proxy class.
+
+```ts
+function createDBusInterface<T extends InterfaceDeclaration>(
+  name: string,
+  interfaceDeclaration: T,
+): DBusInterface<T>
+
+interface DBusInterface<T extends InterfaceDeclaration> {
+  Proxy: ProxyClass<T>
+  Service: ServiceClass<T>
+  serve(props: ServeProps<T>): Promise<ServiceInstance<T>>
+  proxy(props?: ProxyProps): Promise<ProxyInstance<T>>
+}
+```
+
+It is a shorthand for [`createInterfaceInfo`](#createinterfaceinfo),
+[`createServiceClass`](#createserviceclass) and `createProxyClass`, with
+[`serve`](#serve) and [`proxy`](#proxy) bound to the created classes.
