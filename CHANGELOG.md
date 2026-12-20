@@ -1,5 +1,10 @@
 # Changelog
 
+## gnim 2.2.1
+
+- Fixed some minor type annotations
+- Added `InferMembers` type util
+
 ## gnim 2.2.0
 
 - Added `call`, `callSync`, `getProperty`, `getPropertySync`, `setProperty`,
