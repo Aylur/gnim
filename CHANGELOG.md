@@ -1,5 +1,10 @@
 # Changelog
 
+## @gnim-js/gtk4 2.1.1
+
+- Changed `listItemFactory` to use the renderer from the enclosing scope
+- Fixed removing a list item child when the list item no longer has a child
+
 ## gnim 2.2.2
 
 - Allow passing `null` to `render` to use the renderer from the outer scope

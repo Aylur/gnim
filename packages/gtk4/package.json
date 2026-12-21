@@ -1,6 +1,6 @@
 {
     "name": "@gnim-js/gtk4",
-    "version": "2.1.1",
+    "version": "2.1.2",
     "type": "module",
     "author": "Aylur",
     "license": "MIT",
@@ -21,9 +21,9 @@
         "gnim": "workspace:^"
     },
     "devDependencies": {
-        "gnim": "workspace:^",
         "@eslint/js": "catalog:",
         "eslint": "catalog:",
+        "gnim": "workspace:^",
         "typescript": "catalog:",
         "typescript-eslint": "catalog:"
     },

@@ -7,13 +7,13 @@ import {
     getScope,
     newObject,
     removeChild,
+    render,
     type Accessor,
     type Buildable,
     type GnimNode,
     type Scope,
 } from "gnim"
 import { register } from "gnim/gobject"
-import { render } from "./renderer.js"
 
 export type Item<T extends GObject.Object> = Gtk.ListItem<T>
 export type Factory<T extends GObject.Object> = (item: Accessor<Item<T> | null>) => GnimNode
@@ -32,7 +32,7 @@ class ListItemFactoryChild<T extends GObject.Object> extends GObject.Object impl
             const [value, setValue] = createState<Item<T> | null>(null)
             this.setValue = setValue
             this.teardown = teardown
-            render(() => factory(value), this)
+            render(null, () => factory(value), this)
         }, scope)
     }
 
@@ -49,7 +49,7 @@ class ListItemFactoryChild<T extends GObject.Object> extends GObject.Object impl
             this.listItem.child = null
             return true
         }
-        return false
+        return this.listItem.child === null
     }
 }
 
