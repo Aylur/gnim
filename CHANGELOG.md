@@ -1,5 +1,9 @@
 # Changelog
 
+## gnim 2.2.2
+
+- Allow passing `null` to `render` to use the renderer from the outer scope
+
 ## gnim 2.2.1
 
 - Fixed some minor type annotations

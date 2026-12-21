@@ -239,10 +239,16 @@ export abstract class BaseRenderer implements Renderer {
  * The tree lives in a root scope; the returned function disposes it,
  * running every cleanup and destroying the widgets that were created.
  *
+ * @param renderer Renderer or null to use the one from the outer scope.
+ * @param element Component to render.
+ * @param root Host element to render into.
  * @returns Dispose function.
  */
-export function render(renderer: Renderer, element: () => GnimNode, root?: GObject.Object) {
+export function render(renderer: Renderer | null, element: () => GnimNode, root?: GObject.Object) {
     const scope = createScope()
+    renderer ??= getContext(RendererContext)
+    if (!renderer) throw Error("cannot render: renderer was not provided")
+
     runScope(scope, () => {
         setContext(RendererContext, renderer)
         mountChildren(untrack(element), root)

@@ -1,6 +1,6 @@
 {
     "name": "gnim",
-    "version": "2.2.1",
+    "version": "2.2.2",
     "type": "module",
     "author": "Aylur",
     "license": "MIT",
@@ -32,8 +32,8 @@
         "@gnim-js/linux-x64": "workspace:*"
     },
     "devDependencies": {
-        "@gnim-js/assert": "workspace:*",
         "@eslint/js": "catalog:",
+        "@gnim-js/assert": "workspace:*",
         "@types/node": "catalog:",
         "eslint": "catalog:",
         "reactive-framework-test-suite": "0.0.2",
